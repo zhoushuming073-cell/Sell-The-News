@@ -480,10 +480,13 @@ class StrategyEngine:
                 continue
 
             self.funnel_counts["active_box_bars"] += 1
+            cur_sym_idx = tracker.bars[-1].bar_index
             prior_mature = [
                 ev
                 for ev in tracker.touch_events
-                if ev.matured and (new_touch is None or ev.touch_event_id != new_touch.touch_event_id)
+                if ev.matured
+                and (cur_sym_idx - ev.bar_idx) <= 252
+                and (new_touch is None or ev.touch_event_id != new_touch.touch_event_id)
             ]
             factors = compute_all_factors(
                 symbol=sym,

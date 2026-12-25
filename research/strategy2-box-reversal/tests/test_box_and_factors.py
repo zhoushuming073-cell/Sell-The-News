@@ -297,3 +297,23 @@ def test_f6_residual_preshock_and_market_only_fallback():
         stock_bars, spy_map, None, cfg
     )
     assert not miss2 and best_etf2 == "NONE" and math.isnan(sec_z2) and best_z2 == pytest.approx(mkt_z2)
+
+
+def test_f4_rolling_252_day_stationarity():
+    """Events older than 252 trading days must expire out of F2/F4 rolling history so counts stay stationary."""
+    from strategy_core import PortfolioSnapshot, StrategyEngine
+
+    cfg = StrategyConfig(experiment_mode="A")
+    eng = StrategyEngine(cfg)
+    # Build 400 oscillating bars (~1.6 trading years)
+    bars = make_case_1_stable_sideways(400)
+    _, bench = build_benchmark_series(400)
+    for i, b in enumerate(bars):
+        snap = PortfolioSnapshot(b.date, 100_000.0, 100_000.0, 0.0, {}, set())
+        eng.process_day(b.date, {"SPY": bench["SPY"][i], "STAT": b}, snap, allow_trading=True)
+    # Verify f4_n_hist stays bounded by 252-day window rather than growing unboundedly
+    late_records = [r for r in eng.event_records if r.touch_event.bar_idx >= 320]
+    assert len(late_records) >= 1
+    total_mature_all_time = sum(1 for e in eng.trackers["STAT"].touch_events if e.matured)
+    assert late_records[-1].factors.f4_n_hist < total_mature_all_time
+

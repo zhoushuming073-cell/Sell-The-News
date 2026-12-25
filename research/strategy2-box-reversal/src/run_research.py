@@ -765,5 +765,392 @@ def main() -> None:
     print(f"[run_research] Saved aggregate results to {out_json}")
 
 
+def run_stage_primary() -> str:
+    """Run primary ladder A..E, E_MATCHED, Layer 1/2 diagnostics, bootstrap CIs, yearly/regime, and save checkpoint."""
+    import pickle
+
+    os.makedirs(REPORTS_DIR, exist_ok=True)
+    dates, bars_by_date, meta = load_research_panel()
+    git_sha = _git_sha()
+    print(f"[run_research:primary] Panel ready ({meta['loaded_equities']} equities, {meta['trading_days']} days), git={git_sha}")
+
+    modes_primary = [
+        "A", "B1", "B2", "B3", "B4", "B5", "B6", "B6_ALT",
+        "C_NO_WARN", "C_WARN",
+        "C_LOO_F1", "C_LOO_F2", "C_LOO_F3", "C_LOO_F4", "C_LOO_F5", "C_LOO_F6",
+        "D", "E",
+    ]
+    primary_jobs = [
+        (m, {"experiment_mode": m, "cost_scenario": "standard_10bps", "initial_cash": 100_000.0}, m in ("A", "C_WARN", "D", "E"))
+        for m in modes_primary
+    ]
+    job_outputs: Dict[str, Dict[str, object]] = {}
+    with ProcessPoolExecutor(max_workers=4, initializer=_init_worker) as pool:
+        for key, out in pool.map(_run_job, primary_jobs):
+            job_outputs[key] = out
+            full_s = out["full"]
+            print(
+                f"  [{key:10s}] trades={full_s['n_trades']:4d} net={full_s['net_return']*100:+6.2f}% "
+                f"CAGR={full_s['cagr']*100:+5.2f}% Sharpe={full_s['sharpe']:+5.2f} "
+                f"MaxDD={full_s['max_dd']*100:+6.2f}% Exp={full_s['avg_exposure']*100:4.1f}% "
+                f"EV={full_s['expectancy_net']*100:+5.2f}%"
+            )
+
+    summaries: Dict[str, Dict[str, Dict[str, object]]] = {m: job_outputs[m]["splits"] for m in modes_primary}
+    res_A: BacktestResult = job_outputs["A"]["full_res"]
+    res_C_WARN: BacktestResult = job_outputs["C_WARN"]["full_res"]
+    res_D: BacktestResult = job_outputs["D"]["full_res"]
+    res_E: BacktestResult = job_outputs["E"]["full_res"]
+
+    exp_d = max(float(summaries["D"]["full"]["avg_exposure"]), 1e-4)
+    exp_e = float(summaries["E"]["full"]["avg_exposure"])
+    scale_matched = float(np.clip(exp_e / exp_d, 0.10, 1.50))
+    cfg_em = StrategyConfig(
+        experiment_mode="E_MATCHED",
+        cost_scenario="standard_10bps",
+        initial_cash=100_000.0,
+        exposure_scale=scale_matched,
+    )
+    res_em = run_portfolio_backtest(dates, bars_by_date, cfg_em, "2016-01-01", "2025-12-31")
+    summaries["E_MATCHED"] = {
+        sp: summarize_portfolio(res_em, s_start, s_end) for sp, (s_start, s_end) in SPLITS.items()
+    }
+    job_outputs["E_MATCHED"] = {
+        "splits": summaries["E_MATCHED"],
+        "full": summaries["E_MATCHED"]["full"],
+        "daily_curve": [(p.date, p.equity, p.spy_close) for p in res_em.daily_curve],
+    }
+    em_f = summaries["E_MATCHED"]["full"]
+    print(
+        f"  [{'E_MATCHED':10s}] trades={em_f['n_trades']:4d} net={em_f['net_return']*100:+6.2f}% "
+        f"CAGR={em_f['cagr']*100:+5.2f}% Sharpe={em_f['sharpe']:+5.2f} "
+        f"MaxDD={em_f['max_dd']*100:+6.2f}% Exp={em_f['avg_exposure']*100:4.1f}% (scale={scale_matched:.2f})"
+    )
+
+    spy_bench = {sp: summarize_spy_benchmark(res_A.daily_curve, s_start, s_end) for sp, (s_start, s_end) in SPLITS.items()}
+    df_events = extract_event_dataframe(res_E.engine.event_records)
+    print(f"[run_research:primary] Mature touch events in loose pool (2016-2025): {len(df_events)}")
+    n_eff_full = compute_effective_event_count(df_events["date"].tolist(), df_events["box_id"].tolist())
+    n_eff_ho = compute_effective_event_count(
+        df_events[df_events["date"] >= "2023-01-01"]["date"].tolist(),
+        df_events[df_events["date"] >= "2023-01-01"]["box_id"].tolist(),
+    )
+    survival_lead = evaluate_box_survival_and_lead_time(res_E.engine)
+    factor_diag = analyze_single_factors(df_events)
+
+    warn_mask = df_events["early_warning_active"] == True
+    warn_events = df_events[warn_mask]
+    unwarn_events = df_events[~warn_mask]
+    warning_event_tradeoff = {
+        "n_warned_touches": int(len(warn_events)),
+        "n_unwarned_touches": int(len(unwarn_events)),
+        "warned_fail_rate": float(warn_events["y_fail"].mean()) if len(warn_events) else float("nan"),
+        "unwarned_fail_rate": float(unwarn_events["y_fail"].mean()) if len(unwarn_events) else float("nan"),
+        "warned_win_rate": float(warn_events["y_win"].mean()) if len(warn_events) else float("nan"),
+        "missed_winner_count": int(warn_events["y_win"].sum()),
+        "avoided_failure_count": int(warn_events["y_fail"].sum()),
+        "warned_avg_net_ret": float(warn_events["realized_net_ret"].mean()) if len(warn_events) else float("nan"),
+        "unwarned_avg_net_ret": float(unwarn_events["realized_net_ret"].mean()) if len(unwarn_events) else float("nan"),
+        "missed_winner_avg_ret": float(warn_events[warn_events["y_win"] == 1]["realized_net_ret"].mean()) if (warn_events["y_win"] == 1).any() else 0.0,
+        "avoided_loss_avg_ret": float(warn_events[warn_events["y_fail"] == 1]["realized_net_ret"].mean()) if (warn_events["y_fail"] == 1).any() else 0.0,
+    }
+
+    cal_eval: Dict[str, Dict[str, object]] = {}
+    for sp, (s_start, s_end) in SPLITS.items():
+        sub = df_events[(df_events["date"] >= s_start) & (df_events["date"] <= s_end) & (~df_events["cold_start"])]
+        cal_eval[sp] = {
+            "n_scored": int(len(sub)),
+            "logistic_fail": evaluate_probability_calibration(sub["y_fail"], sub["p_fail_log"]),
+            "eb_fail": evaluate_probability_calibration(sub["y_fail"], sub["p_fail_eb"]),
+            "logistic_win": evaluate_probability_calibration(sub["y_win"], sub["p_win_log"]),
+            "eb_win": evaluate_probability_calibration(sub["y_win"], sub["p_win_eb"]),
+            "logistic_tail": evaluate_probability_calibration(sub["y_tail_exit"], sub["p_tail_log"]),
+            "eb_tail": evaluate_probability_calibration(sub["y_tail_exit"], sub["p_tail_eb"]),
+            "ref_5d_5pct_hit": float(sub["ref_hit_5d_5pct"].mean()) if len(sub) else float("nan"),
+            "ref_10d_5pct_hit": float(sub["ref_hit_10d_5pct"].mean()) if len(sub) else float("nan"),
+            "realized_net_ret_mean": float(sub["realized_net_ret"].mean()) if len(sub) else float("nan"),
+            "tail_es_empirical": float(sub[sub["y_tail_exit"] == 1]["realized_net_ret"].mean()) if (sub["y_tail_exit"] == 1).any() else float("nan"),
+            "mae_tail_rate": float(sub["y_tail_mae"].mean()) if len(sub) else float("nan"),
+        }
+
+    paired_de_rows = []
+    for rec in res_E.engine.event_records:
+        ev = rec.touch_event
+        if not ev.matured or ev.realized_net_ret is None:
+            continue
+        if rec.gate_passed and rec.prob_filter_passed and rec.sizing_trace is not None:
+            w_fixed = 0.10
+            w_dyn = (rec.sizing_trace.final_shares * rec.sizing_trace.entry_price_est) / 100_000.0
+            paired_de_rows.append(
+                {
+                    "date": ev.date,
+                    "symbol": ev.symbol,
+                    "net_ret": float(ev.realized_net_ret),
+                    "d_contrib": w_fixed * float(ev.realized_net_ret),
+                    "e_contrib": w_dyn * float(ev.realized_net_ret),
+                    "w_dyn": w_dyn,
+                    "p_win": rec.forecast.p_win,
+                    "p_fail": rec.forecast.p_fail,
+                    "binding": rec.sizing_trace.binding_constraint,
+                    "changed": rec.sizing_trace.changed_by_probability,
+                }
+            )
+    df_paired = pd.DataFrame(paired_de_rows)
+    paired_de_summary = {}
+    if len(df_paired) >= 5:
+        d_eff = float(df_paired["d_contrib"].sum() / max(len(df_paired) * 0.10, 1e-9))
+        e_eff = float(df_paired["e_contrib"].sum() / max(df_paired["w_dyn"].sum(), 1e-9))
+        boot_paired = block_bootstrap_diff_ci(
+            df_paired["date"].tolist(),
+            df_paired["d_contrib"].tolist(),
+            df_paired["e_contrib"].tolist(),
+            block_size=20,
+            n_boot=1000,
+        )
+        paired_de_summary = {
+            "n_paired_events": int(len(df_paired)),
+            "d_return_per_unit_capital": d_eff,
+            "e_return_per_unit_capital": e_eff,
+            "efficiency_lift_bps": float((e_eff - d_eff) * 10000.0),
+            "avg_dynamic_weight": float(df_paired["w_dyn"].mean()),
+            "pct_changed_by_prob": float(df_paired["changed"].mean()),
+            "binding_breakdown": df_paired["binding"].value_counts().to_dict(),
+            "paired_contrib_boot": boot_paired,
+        }
+
+    def _daily_ret_series(mode_key: str, s_start: str = "2016-01-01", s_end: str = "2025-12-31") -> pd.Series:
+        pts = [p for p in job_outputs[mode_key]["daily_curve"] if s_start <= p[0] <= s_end]
+        idx = [p[0] for p in pts]
+        eq = np.array([p[1] for p in pts], dtype=float)
+        r = np.zeros(len(eq), dtype=float)
+        r[1:] = np.diff(eq) / np.maximum(eq[:-1], 1e-9)
+        return pd.Series(r, index=idx)
+
+    contrasts = [
+        ("B1_vs_A", "A", "B1"),
+        ("B2_vs_A", "A", "B2"),
+        ("B3_vs_A", "A", "B3"),
+        ("B4_vs_A", "A", "B4"),
+        ("B5_vs_A", "A", "B5"),
+        ("B6_vs_A", "A", "B6"),
+        ("C_WARN_vs_C_NO_WARN", "C_NO_WARN", "C_WARN"),
+        ("D_vs_C_WARN", "C_WARN", "D"),
+        ("E_vs_D", "D", "E"),
+        ("E_vs_E_MATCHED", "E_MATCHED", "E"),
+    ]
+    bootstrap_contrasts: Dict[str, Dict[str, object]] = {}
+    p_vals_full = []
+    for label, m_base, m_test in contrasts:
+        sa = _daily_ret_series(m_base)
+        sb = _daily_ret_series(m_test)
+        common = sa.index.intersection(sb.index)
+        ci_full = block_bootstrap_diff_ci(common.tolist(), sa.loc[common].tolist(), sb.loc[common].tolist())
+        ci_full["ann_diff_pct"] = float(ci_full["diff_mean"] * 252.0 * 100.0)
+        ci_full["ann_ci_low_pct"] = float(ci_full["ci_low"] * 252.0 * 100.0)
+        ci_full["ann_ci_high_pct"] = float(ci_full["ci_high"] * 252.0 * 100.0)
+        bootstrap_contrasts[label] = ci_full
+        p_vals_full.append(ci_full["p_value"])
+    q_vals = benjamini_hochberg_fdr(p_vals_full)
+    for (label, _, _), qv in zip(contrasts, q_vals):
+        bootstrap_contrasts[label]["fdr_q_value"] = qv
+
+    spy_df = pd.DataFrame(
+        [{"date": d, "spy": bars_by_date[d]["SPY"].close} for d in dates if "SPY" in bars_by_date[d]]
+    )
+    spy_df["sma200"] = spy_df["spy"].rolling(200).mean()
+    spy_regime_map = {
+        row["date"]: ("BULL" if pd.notna(row["sma200"]) and row["spy"] >= row["sma200"] else "BEAR")
+        for _, row in spy_df.iterrows()
+    }
+
+    res_map = {"A": res_A, "C_WARN": res_C_WARN, "D": res_D, "E": res_E, "E_MATCHED": res_em}
+    yearly_table: Dict[str, List[Dict[str, object]]] = {}
+    regime_table: Dict[str, Dict[str, Dict[str, object]]] = {}
+    for m, robj in res_map.items():
+        yearly_table[m] = []
+        for yr in range(2016, 2026):
+            ys = summarize_portfolio(robj, f"{yr}-01-01", f"{yr}-12-31")
+            ys["year"] = yr
+            yearly_table[m].append(ys)
+        pts = robj.daily_curve
+        eq = np.array([p.equity for p in pts], dtype=float)
+        r_daily = np.zeros(len(pts))
+        r_daily[1:] = np.diff(eq) / np.maximum(eq[:-1], 1e-9)
+        regime_table[m] = {}
+        for reg in ("BULL", "BEAR"):
+            mask = np.array([spy_regime_map.get(p.date, "BULL") == reg for p in pts])
+            r_sub = r_daily[mask]
+            tr_sub = [t for t in robj.trades if spy_regime_map.get(t.entry_fill_date, "BULL") == reg]
+            ann_r = float(np.mean(r_sub) * 252.0) if len(r_sub) else 0.0
+            ann_v = float(np.std(r_sub, ddof=1) * np.sqrt(252.0)) if len(r_sub) > 1 else 0.0
+            regime_table[m][reg] = {
+                "n_days": int(np.sum(mask)),
+                "n_trades": len(tr_sub),
+                "ann_return": ann_r,
+                "sharpe": float(ann_r / ann_v) if ann_v > 1e-12 else 0.0,
+                "trade_net_expectancy": float(np.mean([t.net_ret for t in tr_sub])) if tr_sub else 0.0,
+                "trade_win_rate": float(np.mean([1.0 if t.net_ret > 0 else 0.0 for t in tr_sub])) if tr_sub else 0.0,
+            }
+
+    payload_primary = {
+        "protocol_version": "v1.0.3-spec-bugfix",
+        "git_sha": git_sha,
+        "dataset_meta": meta,
+        "splits": SPLITS,
+        "identification_layer": {
+            "mature_touch_events_full": int(len(df_events)),
+            "effective_events_full": n_eff_full,
+            "effective_events_holdout": n_eff_ho,
+            "same_bar_conflict_rate": float(df_events["same_bar_conflict"].mean()) if len(df_events) else 0.0,
+            "error_taxonomy": df_events["error_category"].value_counts().to_dict(),
+            "survival_and_lead_time": survival_lead,
+            "funnel_A": res_A.engine.funnel_counts,
+            "funnel_C_WARN": res_C_WARN.engine.funnel_counts,
+            "funnel_D": res_D.engine.funnel_counts,
+            "funnel_E": res_E.engine.funnel_counts,
+        },
+        "prediction_layer": {
+            "single_factor_diagnostics": factor_diag,
+            "warning_event_tradeoff": warning_event_tradeoff,
+            "calibration": cal_eval,
+        },
+        "portfolio_layer": {
+            "summaries_by_split": summaries,
+            "spy_benchmark": spy_bench,
+            "e_matched_exposure_scale": scale_matched,
+            "paired_d_vs_e": paired_de_summary,
+            "bootstrap_contrasts_full": bootstrap_contrasts,
+            "yearly": yearly_table,
+            "regime_bull_bear": regime_table,
+            "empirical_failure_cases_E": [asdict(t) for t in sorted(res_E.trades, key=lambda t: t.net_ret)[:8]],
+            "empirical_failure_cases_C_WARN": [asdict(t) for t in sorted(res_C_WARN.trades, key=lambda t: t.net_ret)[:8]],
+        },
+        "replay_cases": generate_replay_case_transcripts(),
+    }
+
+    ckpt = os.path.join(ROOT_DIR, "data_cache", "primary_checkpoint.pkl")
+    with open(ckpt, "wb") as f:
+        pickle.dump(payload_primary, f)
+    print(f"[run_research:primary] Checkpoint saved to {ckpt}")
+    return ckpt
+
+
+def run_stage_stress() -> None:
+    """Run cost stress (0/5/10/20 bps) and synthetic $300 small-account stress (16 jobs)."""
+    import pickle
+
+    ckpt = os.path.join(ROOT_DIR, "data_cache", "primary_checkpoint.pkl")
+    with open(ckpt, "rb") as f:
+        payload = pickle.load(f)
+    summaries = payload["portfolio_layer"]["summaries_by_split"]
+
+    print("[run_research:stress] Running cost stress and $300 small-account stress (16 jobs)...")
+    jobs: List[Tuple[str, Dict[str, object], bool]] = []
+    for scen in ("zero_cost", "standard_5bps", "standard_20bps"):
+        for m in ("A", "C_WARN", "D", "E"):
+            jobs.append((f"stress::{m}__{scen}", {"experiment_mode": m, "cost_scenario": scen, "initial_cash": 100_000.0}, False))
+    for m in ("A", "C_WARN", "D", "E"):
+        jobs.append(
+            (
+                f"small300::{m}",
+                {
+                    "experiment_mode": m,
+                    "cost_scenario": "small_300_synthetic",
+                    "initial_cash": 300.0,
+                    "max_single_weight": 0.95,
+                    "fixed_position_pct": 0.50,
+                    "max_gross_exposure": 0.95,
+                },
+                False,
+            )
+        )
+
+    stress_results: Dict[str, Dict[str, object]] = {
+        f"{m}__standard_10bps": summaries[m]["full"] for m in ("A", "C_WARN", "D", "E")
+    }
+    small_300: Dict[str, Dict[str, object]] = {}
+
+    with ProcessPoolExecutor(max_workers=4, initializer=_init_worker) as pool:
+        for key, out in pool.map(_run_job, jobs):
+            prefix, subkey = key.split("::", 1)
+            fs = out["full"]
+            print(f"  [{key:32s}] trades={fs['n_trades']:4d} net={fs['net_return']*100:+6.2f}% Sharpe={fs['sharpe']:+5.2f} MaxDD={fs['max_dd']*100:+6.2f}%")
+            if prefix == "stress":
+                stress_results[subkey] = fs
+            elif prefix == "small300":
+                s300 = dict(fs)
+                fc300 = out["funnel"]
+                elig = max(fc300["prob_filter_passed"], 1)
+                s300["funnel"] = fc300
+                s300["unexecutable_pct_of_eligible"] = float(fc300["rejected_fee_or_size_zero"] / elig)
+                small_300[subkey] = s300
+
+    payload["portfolio_layer"]["cost_stress"] = stress_results
+    payload["portfolio_layer"]["small_300_synthetic"] = small_300
+    with open(ckpt, "wb") as f:
+        pickle.dump(payload, f)
+    print(f"[run_research:stress] Updated checkpoint {ckpt}")
+
+
+def run_stage_robustness() -> None:
+    """Run Method 2, Hierarchical EB, same-bar tiebreak, and +-15% threshold perturbations (10 jobs) and write final JSON."""
+    import pickle
+
+    ckpt = os.path.join(ROOT_DIR, "data_cache", "primary_checkpoint.pkl")
+    with open(ckpt, "rb") as f:
+        payload = pickle.load(f)
+    summaries = payload["portfolio_layer"]["summaries_by_split"]
+
+    print("[run_research:robustness] Running Method 2, EB model, tiebreak, and +-15% perturbations (10 jobs)...")
+    jobs: List[Tuple[str, Dict[str, object], bool]] = []
+    for m in ("A", "C_WARN", "D", "E"):
+        jobs.append((f"rob::method2_{m}", {"experiment_mode": m, "box_method": "quantile_channel", "cost_scenario": "standard_10bps"}, False))
+    for m in ("D", "E"):
+        jobs.append((f"rob::eb_model_{m}", {"experiment_mode": m, "prob_model": "hierarchical_eb", "cost_scenario": "standard_10bps"}, False))
+    for tb in ("optimistic", "open_proximity"):
+        jobs.append((f"rob::tiebreak_{tb}_E", {"experiment_mode": "E", "same_bar_tiebreak": tb, "cost_scenario": "standard_10bps"}, False))
+    for tag, mult in (("tighter_minus15pct", 0.85), ("looser_plus15pct", 1.15)):
+        jobs.append(
+            (
+                f"rob::threshold_{tag}_E",
+                {
+                    "experiment_mode": "E",
+                    "cost_scenario": "standard_10bps",
+                    "f1_drift_warn": -0.15 * mult,
+                    "f3_long_warn": -0.30 * mult,
+                    "f3_short_warn": -0.35 * mult,
+                    "f6_neg_shock_z": -1.75 * mult,
+                },
+                False,
+            )
+        )
+
+    robustness: Dict[str, Dict[str, object]] = {
+        "tiebreak_conservative_E": summaries["E"]["full"],
+    }
+    with ProcessPoolExecutor(max_workers=4, initializer=_init_worker) as pool:
+        for key, out in pool.map(_run_job, jobs):
+            _, subkey = key.split("::", 1)
+            fs = out["full"]
+            print(f"  [{key:32s}] trades={fs['n_trades']:4d} net={fs['net_return']*100:+6.2f}% Sharpe={fs['sharpe']:+5.2f} MaxDD={fs['max_dd']*100:+6.2f}%")
+            robustness[subkey] = fs
+
+    payload["portfolio_layer"]["robustness"] = robustness
+    out_json = os.path.join(REPORTS_DIR, "aggregate_results.json")
+    with open(out_json, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, default=str)
+    print(f"[run_research:robustness] Saved complete aggregate results to {out_json}")
+
+
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--stage", choices=("primary", "stress", "robustness", "all"), default="all")
+    args = parser.parse_args()
+    if args.stage in ("primary", "all"):
+        run_stage_primary()
+    if args.stage in ("stress", "all"):
+        run_stage_stress()
+    if args.stage in ("robustness", "all"):
+        run_stage_robustness()
