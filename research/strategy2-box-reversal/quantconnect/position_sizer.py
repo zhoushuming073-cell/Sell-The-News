@@ -241,12 +241,11 @@ def compute_position_size(inp: SizingInput, cfg: StrategyConfig) -> SizingTrace:
     # Expected return per $ before fixed commissions
     gross_edge = fc.p_win * g_win - fc.p_loss * l_loss + fc.p_to * fc.g_to_est - slip_rt
 
-    # Explicit monotonic penalties for uncertainty, box failure risk, and tail severity
+    # Clean uncertainty-adjusted EV (do NOT double-subtract p_fail/p_tail already priced in -p_loss*l_loss;
+    # breakdown & tail risk strictly scale down risk_budget_pct via fail_risk_scale and tail_risk_scale below!)
     tail_loss_mag = abs(min(0.0, fc.es_tail))
     unc_pen = cfg.unc_penalty_lambda * fc.se_win * (g_win + l_loss)
-    fail_pen = cfg.fail_penalty_lambda * fc.p_fail * l_loss
-    tail_pen = cfg.tail_penalty_lambda * fc.p_tail * tail_loss_mag
-    adj_edge = gross_edge - unc_pen - fail_pen - tail_pen
+    adj_edge = gross_edge - unc_pen
 
     def _reject(reason: str, risk_pct: float = 0.0, raw_sh: float = 0.0) -> SizingTrace:
         return SizingTrace(

@@ -14,10 +14,10 @@ import math
 import numpy as np
 
 try:
-    from box_engine import Bar, FrozenBox, TouchEvent
+    from box_engine import Bar, FrozenBox, TouchEvent, _fast_quantile
     from config import StrategyConfig
 except ImportError:  # pragma: no cover
-    from .box_engine import Bar, FrozenBox, TouchEvent
+    from .box_engine import Bar, FrozenBox, TouchEvent, _fast_quantile
     from .config import StrategyConfig
 
 
@@ -84,23 +84,23 @@ def compute_f1_box_drift(
     cfg: StrategyConfig,
 ) -> Tuple[float, float, float, float, str, bool]:
     """F1: Compare early half [t-60, t-31] vs recent half [t-30, t-1] normalized by early width."""
-    # Strictly exclude current bar `t` so boundary drift reflects pre-touch evolution
-    pre_bars = bars[:-1]
     sub = cfg.f1_subwindow
-    if len(pre_bars) < 2 * cfg.f1_min_sub_bars:
+    n_pre = len(bars) - 1
+    if n_pre < 2 * cfg.f1_min_sub_bars:
         return (float("nan"), float("nan"), float("nan"), float("nan"), "MISSING", True)
 
-    total = min(len(pre_bars), 2 * sub)
+    total = min(n_pre, 2 * sub)
     half = total // 2
     if half < cfg.f1_min_sub_bars:
         return (float("nan"), float("nan"), float("nan"), float("nan"), "MISSING", True)
 
-    w1 = pre_bars[-2 * half : -half]
-    w2 = pre_bars[-half:]
-    l1 = float(np.quantile([b.low for b in w1], 0.10))
-    u1 = float(np.quantile([b.high for b in w1], 0.90))
-    l2 = float(np.quantile([b.low for b in w2], 0.10))
-    u2 = float(np.quantile([b.high for b in w2], 0.90))
+    start_idx = n_pre - 2 * half
+    w1 = bars[start_idx : start_idx + half]
+    w2 = bars[start_idx + half : n_pre]
+    l1 = _fast_quantile([b.low for b in w1], 0.10)
+    u1 = _fast_quantile([b.high for b in w1], 0.90)
+    l2 = _fast_quantile([b.low for b in w2], 0.10)
+    u2 = _fast_quantile([b.high for b in w2], 0.90)
     b1 = u1 - l1
     b2 = u2 - l2
     if not math.isfinite(b1) or b1 <= 1e-12:
@@ -205,7 +205,9 @@ def compute_f3_signed_ker(
     cfg: StrategyConfig,
 ) -> Tuple[float, float, bool, bool, bool]:
     """F3: Dual-scale Signed Kaufman Efficiency Ratio (short=10d, long=40d)."""
-    closes = [b.close for b in bars]
+    tail_len = max(cfg.f3_short_window, cfg.f3_long_window) + 1
+    tail = bars[-tail_len:] if len(bars) > tail_len else bars
+    closes = [b.close for b in tail]
     short_val, zero_s = compute_signed_ker(closes, cfg.f3_short_window)
     long_val, zero_l = compute_signed_ker(closes, cfg.f3_long_window)
     missing = (not math.isfinite(short_val)) or (not math.isfinite(long_val))
@@ -318,8 +320,9 @@ def compute_f6_residual(
     gap = cfg.f6_est_gap
     est = cfg.f6_est_window
     min_needed = est + gap
+    tail_bars = stock_bars[-(min_needed + 10) :] if len(stock_bars) > (min_needed + 10) else stock_bars
 
-    dates, rs, rm = _extract_aligned_returns(stock_bars, spy_close_by_date)
+    dates, rs, rm = _extract_aligned_returns(tail_bars, spy_close_by_date)
     if len(dates) < min_needed:
         return (
             float("nan"),
@@ -381,8 +384,8 @@ def compute_f6_residual(
     best_etf = "NONE"
 
     if sector_closes_by_etf:
-        # Need date alignment for both est window and pullback window
-        all_dates_bar_idx = {b.date: idx for idx, b in enumerate(stock_bars)}
+        # Need date alignment for both est window and pullback window (using tail_bars only!)
+        all_dates_bar_idx = {b.date: idx for idx, b in enumerate(tail_bars)}
         est_dates = dates[est_start:est_end]
         pb_dates = dates[pb_start:end_idx]
 
@@ -399,7 +402,7 @@ def compute_f6_residual(
                 if bi is None or bi == 0:
                     valid = False
                     break
-                d_prev = stock_bars[bi - 1].date
+                d_prev = tail_bars[bi - 1].date
                 p0 = close_map.get(d_prev)
                 p1 = close_map.get(d_cur)
                 if p0 is None or p1 is None or p0 <= 0.0:
@@ -413,7 +416,7 @@ def compute_f6_residual(
                 if bi is None or bi == 0:
                     valid = False
                     break
-                d_prev = stock_bars[bi - 1].date
+                d_prev = tail_bars[bi - 1].date
                 p0 = close_map.get(d_prev)
                 p1 = close_map.get(d_cur)
                 if p0 is None or p1 is None or p0 <= 0.0:
@@ -468,6 +471,7 @@ def compute_all_factors(
     sector_closes_by_etf: Optional[Dict[str, Dict[str, float]]],
     spy_vol_ratio_by_date: Optional[Dict[str, float]],
     cfg: StrategyConfig,
+    require_f6: bool = True,
 ) -> FactorSnapshot:
     """Compute full F1–F6 causal snapshot as of bars[-1] close."""
     cur_bar = bars[-1]
@@ -530,17 +534,18 @@ def compute_all_factors(
         snap.f5_missing,
     ) = f5
 
-    # F6
-    f6 = compute_f6_residual(bars, spy_close_by_date, sector_closes_by_etf, cfg)
-    (
-        snap.f6_mkt_car,
-        snap.f6_mkt_z,
-        snap.f6_mkt_beta,
-        snap.f6_sec_car,
-        snap.f6_sec_z,
-        snap.f6_sec_etf,
-        snap.f6_best_z,
-        snap.f6_missing,
-    ) = f6
+    # F6 (always computed when require_f6=True or when F3 short < -0.40 can fire F6 warning)
+    if require_f6 or ((not snap.f3_missing) and snap.f3_sker_short < -0.40):
+        f6 = compute_f6_residual(bars, spy_close_by_date, sector_closes_by_etf, cfg)
+        (
+            snap.f6_mkt_car,
+            snap.f6_mkt_z,
+            snap.f6_mkt_beta,
+            snap.f6_sec_car,
+            snap.f6_sec_z,
+            snap.f6_sec_etf,
+            snap.f6_best_z,
+            snap.f6_missing,
+        ) = f6
 
     return snap

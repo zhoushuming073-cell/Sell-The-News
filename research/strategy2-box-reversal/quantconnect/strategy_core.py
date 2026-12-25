@@ -360,13 +360,7 @@ class StrategyEngine:
         l_loss = min(0.30, max(0.02, (entry_est - stop_price) / entry_est + 0.015))
         slip_rt = 2.0 * self.cfg.cost_model.slippage_rate
         gross_edge = forecast.p_win * g_win - forecast.p_loss * l_loss + forecast.p_to * forecast.g_to_est - slip_rt
-        tail_mag = abs(min(0.0, forecast.es_tail))
-        adj_edge = (
-            gross_edge
-            - self.cfg.unc_penalty_lambda * forecast.se_win * (g_win + l_loss)
-            - self.cfg.fail_penalty_lambda * forecast.p_fail * l_loss
-            - self.cfg.tail_penalty_lambda * forecast.p_tail * tail_mag
-        )
+        adj_edge = gross_edge - self.cfg.unc_penalty_lambda * forecast.se_win * (g_win + l_loss)
         if adj_edge <= self.cfg.min_net_ev_filter:
             return False, "NON_POSITIVE_CALIBRATED_EV"
         return True, "PASS_PROB_SCREEN"
@@ -503,6 +497,7 @@ class StrategyEngine:
                 sector_closes_by_etf=self.sector_closes,
                 spy_vol_ratio_by_date=self.spy_vol_ratio_by_date,
                 cfg=self.cfg,
+                require_f6=(new_touch is not None),
             )
 
             # Check single-day extreme jump data distortion guard

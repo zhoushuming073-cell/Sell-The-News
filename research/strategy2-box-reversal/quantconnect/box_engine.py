@@ -24,6 +24,25 @@ except ImportError:  # pragma: no cover
     from .config import StrategyConfig
 
 
+def _fast_quantile(vals: Sequence[float], q: float) -> float:
+    """Exact linear-interpolated quantile matching np.quantile(..., method='linear'), ~50x faster on small lists."""
+    s = sorted(vals)
+    n = len(s)
+    if n == 0:
+        return float("nan")
+    if n == 1:
+        return float(s[0])
+    pos = q * (n - 1)
+    lo = int(pos)
+    hi = min(lo + 1, n - 1)
+    frac = pos - lo
+    return float(s[lo] + frac * (s[hi] - s[lo]))
+
+
+def _fast_median(vals: Sequence[float]) -> float:
+    return _fast_quantile(vals, 0.5)
+
+
 def compute_atr(bars: Sequence[Bar], window: int = 14) -> float:
     """Simple mean True Range over the most recent `window` bars strictly available."""
     n = len(bars)
@@ -32,17 +51,19 @@ def compute_atr(bars: Sequence[Bar], window: int = 14) -> float:
             return max(0.0, bars[0].high - bars[0].low)
         return float("nan")
     start = max(1, n - window)
-    trs: List[float] = []
+    tr_sum = 0.0
+    cnt = 0
     for i in range(start, n):
         hi = bars[i].high
         lo = bars[i].low
         prev_c = bars[i - 1].close
         tr = max(hi - lo, abs(hi - prev_c), abs(lo - prev_c))
         if math.isfinite(tr) and tr >= 0.0:
-            trs.append(tr)
-    if not trs:
+            tr_sum += tr
+            cnt += 1
+    if cnt == 0:
         return float("nan")
-    return float(np.mean(trs))
+    return tr_sum / cnt
 
 
 def find_confirmed_pivots(
@@ -61,6 +82,19 @@ def find_confirmed_pivots(
         return lows, highs
     lo_arr = [b.low for b in bars]
     hi_arr = [b.high for b in bars]
+    if lag == 2:
+        for i in range(2, n - 2):
+            c_lo = lo_arr[i]
+            l0, l1, l3, l4 = lo_arr[i - 2], lo_arr[i - 1], lo_arr[i + 1], lo_arr[i + 2]
+            if c_lo <= l0 and c_lo <= l1 and c_lo <= l3 and c_lo <= l4:
+                if c_lo < l0 or c_lo < l1 or c_lo < l3 or c_lo < l4:
+                    lows.append((i, c_lo))
+            c_hi = hi_arr[i]
+            h0, h1, h3, h4 = hi_arr[i - 2], hi_arr[i - 1], hi_arr[i + 1], hi_arr[i + 2]
+            if c_hi >= h0 and c_hi >= h1 and c_hi >= h3 and c_hi >= h4:
+                if c_hi > h0 or c_hi > h1 or c_hi > h3 or c_hi > h4:
+                    highs.append((i, c_hi))
+        return lows, highs
     for i in range(lag, n - lag):
         seg_lo = lo_arr[i - lag : i + lag + 1]
         cur_lo = lo_arr[i]
@@ -121,10 +155,8 @@ def compute_shadow_bounds(bars: Sequence[Bar], cfg: StrategyConfig) -> Optional[
     if len(bars) < cfg.box_window:
         return None
     win = bars[-cfg.box_window :]
-    lows = np.array([b.low for b in win], dtype=float)
-    highs = np.array([b.high for b in win], dtype=float)
-    l_roll = float(np.quantile(lows, 0.10))
-    u_roll = float(np.quantile(highs, 0.90))
+    l_roll = _fast_quantile([b.low for b in win], 0.10)
+    u_roll = _fast_quantile([b.high for b in win], 0.90)
     b_roll = u_roll - l_roll
     if b_roll <= 0.0:
         return None
@@ -146,10 +178,10 @@ def _quick_mid_drift(win: Sequence[Bar]) -> float:
         return float("nan")
     w1 = win[:half]
     w2 = win[half:]
-    l1 = float(np.quantile([b.low for b in w1], 0.10))
-    u1 = float(np.quantile([b.high for b in w1], 0.90))
-    l2 = float(np.quantile([b.low for b in w2], 0.10))
-    u2 = float(np.quantile([b.high for b in w2], 0.90))
+    l1 = _fast_quantile([b.low for b in w1], 0.10)
+    u1 = _fast_quantile([b.high for b in w1], 0.90)
+    l2 = _fast_quantile([b.low for b in w2], 0.10)
+    u2 = _fast_quantile([b.high for b in w2], 0.90)
     b1 = u1 - l1
     if b1 <= 1e-12:
         return float("nan")
@@ -192,14 +224,18 @@ class PivotQuantileBoxDetector(BaseBoxDetector):
         if len(piv_lows) < 2 or len(piv_highs) < 2:
             return None, "NO_PIVOTS"
 
-        lows_arr = np.array([b.low for b in win], dtype=float)
-        highs_arr = np.array([b.high for b in win], dtype=float)
-        closes_arr = np.array([b.close for b in win], dtype=float)
+        lows_list = [b.low for b in win]
+        highs_list = [b.high for b in win]
+        closes_list = [b.close for b in win]
 
-        raw_l = float(np.median([p[1] for p in piv_lows]))
-        raw_u = float(np.median([p[1] for p in piv_highs]))
-        l_ref = float(np.clip(raw_l, np.quantile(lows_arr, 0.05), np.quantile(closes_arr, 0.35)))
-        u_ref = float(np.clip(raw_u, np.quantile(closes_arr, 0.65), np.quantile(highs_arr, 0.95)))
+        raw_l = _fast_median([p[1] for p in piv_lows])
+        raw_u = _fast_median([p[1] for p in piv_highs])
+        q05_l = _fast_quantile(lows_list, 0.05)
+        q35_c = _fast_quantile(closes_list, 0.35)
+        q65_c = _fast_quantile(closes_list, 0.65)
+        q95_h = _fast_quantile(highs_list, 0.95)
+        l_ref = max(q05_l, min(raw_l, q35_c))
+        u_ref = max(q65_c, min(raw_u, q95_h))
         b_ref = u_ref - l_ref
         if b_ref <= 0.0:
             return None, "DEGENERATE_WIDTH"
@@ -220,8 +256,10 @@ class PivotQuantileBoxDetector(BaseBoxDetector):
         if low_v < cfg.min_lower_visits or high_v < cfg.min_upper_visits or alts < cfg.min_alternations:
             return None, "INSUFFICIENT_OSCILLATION"
 
-        contained = np.mean((closes_arr >= l_ref - 0.15 * b_ref) & (closes_arr <= u_ref + 0.15 * b_ref))
-        if float(contained) < cfg.min_containment:
+        lo_c = l_ref - 0.15 * b_ref
+        hi_c = u_ref + 0.15 * b_ref
+        contained = sum(1 for c in closes_list if lo_c <= c <= hi_c) / float(len(closes_list))
+        if contained < cfg.min_containment:
             return None, "LOW_CONTAINMENT"
 
         mid_drift = _quick_mid_drift(win)
@@ -276,14 +314,14 @@ class QuantileChannelBoxDetector(BaseBoxDetector):
         if not math.isfinite(atr) or atr <= 0.0:
             return None, "INVALID_ATR"
 
-        lows_arr = np.array([b.low for b in win], dtype=float)
-        highs_arr = np.array([b.high for b in win], dtype=float)
-        closes_arr = np.array([b.close for b in win], dtype=float)
-        if np.any(closes_arr <= 0.0):
+        lows_list = [b.low for b in win]
+        highs_list = [b.high for b in win]
+        closes_list = [b.close for b in win]
+        if any(c <= 0.0 for c in closes_list):
             return None, "NON_POSITIVE_PRICE"
 
-        l_ref = float(np.quantile(lows_arr, 0.10))
-        u_ref = float(np.quantile(highs_arr, 0.90))
+        l_ref = _fast_quantile(lows_list, 0.10)
+        u_ref = _fast_quantile(highs_list, 0.90)
         b_ref = u_ref - l_ref
         if b_ref <= 0.0:
             return None, "DEGENERATE_WIDTH"
@@ -295,11 +333,14 @@ class QuantileChannelBoxDetector(BaseBoxDetector):
             return None, "WIDTH_BELOW_ATR_MIN"
 
         # OLS log-price slope bound (strictly on history <= t-1)
-        x = np.arange(len(closes_arr), dtype=float)
-        x_c = x - x.mean()
-        y = np.log(closes_arr)
-        slope = float(np.dot(x_c, y - y.mean()) / max(np.dot(x_c, x_c), 1e-12))
-        norm_slope = abs(slope * len(closes_arr)) / max(rel_width, 1e-12)
+        n_w = len(closes_list)
+        mean_x = 0.5 * (n_w - 1)
+        ys = [math.log(c) for c in closes_list]
+        mean_y = sum(ys) / n_w
+        num = sum((i - mean_x) * (ys[i] - mean_y) for i in range(n_w))
+        den = sum((i - mean_x) ** 2 for i in range(n_w))
+        slope = num / max(den, 1e-12)
+        norm_slope = abs(slope * n_w) / max(rel_width, 1e-12)
         if norm_slope > 0.60:
             return None, "EXCESSIVE_OLS_SLOPE"
 
@@ -313,8 +354,10 @@ class QuantileChannelBoxDetector(BaseBoxDetector):
         if low_v < cfg.min_lower_visits or high_v < cfg.min_upper_visits or alts < cfg.min_alternations:
             return None, "INSUFFICIENT_OSCILLATION"
 
-        contained = np.mean((closes_arr >= l_ref - 0.15 * b_ref) & (closes_arr <= u_ref + 0.15 * b_ref))
-        if float(contained) < cfg.min_containment:
+        lo_c = l_ref - 0.15 * b_ref
+        hi_c = u_ref + 0.15 * b_ref
+        contained = sum(1 for c in closes_list if lo_c <= c <= hi_c) / float(n_w)
+        if contained < cfg.min_containment:
             return None, "LOW_CONTAINMENT"
 
         l_break = l_ref - max(cfg.break_width_frac * b_ref, cfg.break_atr_mult * atr)
@@ -612,10 +655,14 @@ class SymbolBoxTracker:
         # Step 2: Append today's bar and update mature outcomes of past touch events
         self.bars.append(cur_bar)
         newly_matured = self._update_mature_events(bar_idx)
-        shadow = compute_shadow_bounds(self.bars, self.cfg)
+        # Bound per-symbol bar buffer once older bars are no longer needed (keeps QC Cloud RAM flat)
+        if len(self.bars) > 260:
+            self.bars = self.bars[-220:]
 
         if self.active_box is None:
-            return None, newly_matured, shadow, False
+            return None, newly_matured, None, False
+
+        shadow = compute_shadow_bounds(self.bars, self.cfg)
 
         box = self.active_box
         box.last_observed_date = cur_bar.date
