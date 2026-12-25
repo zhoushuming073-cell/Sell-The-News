@@ -198,4 +198,5 @@ Evaluated on bars $[t-W, t-1]$ ($W = 60$ trading days strictly before touch day 
 
 | Version | Date | Summary & Reason |
 |---|---|---|
-| `v1.0.0-prereg` | 2026-12-25 | Initial pre-registered protocol locked prior to any empirical data inspection or backtest execution. |
+| `v1.0.0-prereg` | 2026-12-25 | Initial pre-registered protocol locked prior to any empirical data inspection or backtest execution (`83ae5a2`). |
+| `v1.0.1-pre-empirical` | 2026-12-25 | Adjusted `kelly_fraction` from `0.35` to `0.08` (eighth-Kelly) after synthetic counterfactual unit tests revealed `0.35` saturated `max_risk_budget_pct` and `max_single_weight` across moderate-to-high edge inputs; fixed `INWARD_COIL` precedence in F1 regime tagging. Recorded strictly **before** any empirical market data download or run. |

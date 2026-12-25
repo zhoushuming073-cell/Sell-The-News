@@ -115,12 +115,12 @@ def compute_f1_box_drift(
 
     if mid_drift < -0.15 and lower_drift < -0.15 and upper_drift < -0.15:
         regime = "PARALLEL_DOWN"
+    elif abs(mid_drift) <= 0.10 and width_change < -0.20 and upper_drift < -0.10 and lower_drift > 0.10:
+        regime = "INWARD_COIL"
     elif upper_drift < -0.15 and lower_drift >= -0.10:
         regime = "UPPER_SAG"
     elif lower_drift < -0.15 and upper_drift >= -0.10:
         regime = "LOWER_SLIP"
-    elif abs(mid_drift) <= 0.10 and width_change < -0.20:
-        regime = "INWARD_COIL"
     else:
         regime = "STABLE_OR_UP"
 

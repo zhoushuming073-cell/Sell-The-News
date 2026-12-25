@@ -222,7 +222,7 @@ class StrategyConfig:
     max_concurrent_positions: int = 8
     stress_max_positions: int = 4
     cash_buffer_pct: float = 0.05
-    kelly_fraction: float = 0.35
+    kelly_fraction: float = 0.08
     max_risk_budget_pct: float = 0.025
     min_risk_budget_pct: float = 0.002
     unc_penalty_lambda: float = 0.50
