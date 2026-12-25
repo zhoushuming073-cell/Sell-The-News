@@ -17,3 +17,7 @@ In a market that evolves from one moment to the next, it is difficult to imagine
 I began this project with little expectation of uncovering a timeless formula for profitable trading. The questions that interest me run deeper. Why do certain empirical relationships hold during some periods and break down during others? Why does seemingly identical information elicit entirely different market reactions? Why do stock prices sometimes diverge so dramatically from the underlying businesses they represent?
 
 **Ultimately, what I hope to do is make sense of the apparent disorder of financial markets.**
+
+## Research Entries
+
+- **Strategy 2 — US Equity Box Reversal & Structural Failure Early Warning**: Pre-registered protocol, causal F1–F6 factor ablations, walk-forward calibrated probability models, dollar-EV position sizing, unit/parity tests, empirical findings, and a standalone QuantConnect Cloud Python project. See [research/strategy2-box-reversal/README.md](research/strategy2-box-reversal/README.md) ([中文说明](research/strategy2-box-reversal/README.zh-CN.md)).
