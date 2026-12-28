@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>NativeAudit</AssemblyName>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../.tools/lean/Launcher/Program.cs" Link="Program.cs" />
+    <PackageReference Include="QuantConnect.Lean.Engine" Version="2.5.18356"/>
+    <PackageReference Include="QuantConnect.Queues" Version="2.5.18356"/>
+    <PackageReference Include="QuantConnect.Messaging" Version="2.5.18356"/>
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16"/>
+    <PackageReference Include="System.ServiceModel.Primitives" Version="10.1.0"/>
+  </ItemGroup>
+</Project>

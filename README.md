@@ -1,5 +1,11 @@
 # Sell the News
 
+## Mac desktop app
+
+[Sell the News 0.6.0](desktop/) reads local US equity data for charting, historical replay, and backtesting with QuantConnect LEAN. It supports 5, 15, 30, and 60-minute charts alongside daily, weekly, and monthly views.
+
+The repository contains the source and build scripts for Apple Silicon Macs. Supply your own Parquet data. See the [setup and data format guide](desktop/README.md) and the [strategy guide](desktop/docs/strategy.md) (both in Chinese).
+
 ## Why I Started This Project
 
 I have always been skeptical of the notion that mathematical sophistication alone can guarantee consistent profits in financial markets.
