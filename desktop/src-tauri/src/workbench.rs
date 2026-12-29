@@ -34,11 +34,15 @@ pub async fn research(
     if !matches!(
         role,
         "preview" | "view" | "original" | "train" | "ai" | "macro" | "edge" | "models" | "sec"
+            | "valuation" | "regime" | "industry" | "daily" | "news" | "estimates"
     ) {
         return Err("未注册的研究请求".into());
     }
+    let minutes = matches!(role, "regime" | "daily");
     let source = if role == "train" {
         Some(current(library)?)
+    } else if minutes || role == "valuation" {
+        current(library).ok()
     } else {
         None
     };
@@ -67,7 +71,11 @@ pub async fn research(
         }
         let files = if let Some(src) = &source {
             src.check()?;
-            src.lab_files()
+            let mut paths = src.lab_files();
+            if minutes {
+                paths["minutes"] = json!(src.minute_files()?);
+            }
+            paths
         } else {
             Value::Null
         };

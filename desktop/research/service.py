@@ -11,6 +11,31 @@ import analysis_local, fundamentals, relations, macro, learning
 def run(store, p, files):
     at = cutoff(p.get("at"))
     op = p["op"]
+    if op == "estimates":
+        import expectations
+
+        return expectations.run(store, p, at)
+    if op == "valuation":
+        import valuation, market_inputs
+
+        quote = market_inputs.quote(files or {}, ticker(p["symbol"]), at)
+        return valuation.run(store, dict(p, quote=quote), at)
+    if op == "regime":
+        import regime
+
+        return regime.run(store, p, at, files or {})
+    if op == "industry":
+        import industry
+
+        return industry.run(store, p, at)
+    if op == "news":
+        import news
+
+        return news.run(store, p, at)
+    if op == "daily":
+        import daily
+
+        return daily.run(store, p, at, files or {})
     if op == "sec":
         return fundamentals.sync(store, p)
     if op == "preview":

@@ -277,3 +277,45 @@
 .rw .rw-line > button {
   flex-shrink: 0;
 }
+.rw-menu {
+  overflow-y: auto;
+}
+.rw-menu button {
+  flex-shrink: 0;
+}
+.rw-menu button:disabled {
+  opacity: 0.7;
+}
+.rw .daily-track {
+  display: flex;
+  background: #253144;
+  height: 7px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.rw .daily-track span {
+  background: #64b1ff;
+}
+.rw .daily-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+  gap: 14px;
+}
+.rw .daily-grid section {
+  min-width: 0;
+}
+.rw .daily-grid strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.rw .daily-table td:last-child {
+  white-space: normal;
+  text-align: left;
+  min-width: 180px;
+}
+.rw .daily-table th:last-child {
+  text-align: left;
+}
+.rw .daily-table {
+  font-variant-numeric: tabular-nums;
+}

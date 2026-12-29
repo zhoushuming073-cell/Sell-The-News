@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import {
   ArrowLeft,
+  Calculator,
+  Activity,
+  Layers,
+  Gauge,
   FlaskConical,
   RefreshCw,
   Database,
@@ -13,6 +17,11 @@ import {
 } from 'lucide-react'
 import { Plot } from '../lab/Plot'
 import { Graph } from './Graph'
+import { Valuation } from './Valuation'
+import { Estimates } from './Estimates'
+import { Industry } from './Industry'
+import { Regime } from './Regime'
+import { Daily } from './Daily'
 import './research.css'
 
 type Row<T> = {
@@ -63,8 +72,30 @@ type Panel = {
   at: string
 }
 type Status = { online: boolean; models: string[]; installed: boolean }
-const tabs = ['企业研究', '宏观经济', '文本分析', '机器学习', '产业链', '数据与模型']
-const icons = [Building2, Globe2, BrainCircuit, CircuitBoard, Network, Database]
+const tabs = [
+  '企业研究',
+  '宏观经济',
+  '文本分析',
+  '机器学习',
+  '产业链',
+  '数据与模型',
+  '估值与预期',
+  '盘前与情绪',
+  '同行与传导',
+  '每日强度',
+]
+const icons = [
+  Building2,
+  Globe2,
+  BrainCircuit,
+  CircuitBoard,
+  Network,
+  Database,
+  Calculator,
+  Activity,
+  Layers,
+  Gauge,
+]
 const series: Record<string, string> = {
   CPIAUCSL: '消费者价格指数',
   PCEPI: 'PCE 价格指数',
@@ -342,6 +373,23 @@ export default function Research({
     [horizon, h] = useState('5'),
     [rounds, round] = useState('40')
   const lock = useRef(false)
+  const request = useCallback(
+    async <T,>(params: Record<string, unknown>) => {
+      if (lock.current) throw new Error('已有研究任务正在运行')
+      lock.current = true
+      wait('处理研究数据')
+      fail('')
+      log('')
+      try {
+        return await api<T>({ ...params, symbol: sym.trim().toUpperCase(), at })
+      } finally {
+        lock.current = false
+        wait('')
+      }
+    },
+    [sym, at],
+  )
+  const Module = [Valuation, Regime, Industry, Daily][tab - 6]
   async function task(op: string, params: object = {}) {
     if (lock.current) return
     lock.current = true
@@ -440,10 +488,16 @@ export default function Research({
       </header>
       <div className="rw-shell">
         <div className="rw-menu">
-          {tabs.map((t, i) => {
+          {[9, 0, 6, 1, 7, 2, 8, 4, 3, 5].map((i) => {
+            const t = tabs[i]
             const Icon = icons[i]
             return (
-              <button key={t} className={tab === i ? 'on' : ''} onClick={() => view(i)}>
+              <button
+                key={t}
+                disabled={!!busy}
+                className={tab === i ? 'on' : ''}
+                onClick={() => view(i)}
+              >
                 <Icon />
                 {t}
               </button>
@@ -515,6 +569,12 @@ export default function Research({
             {error && <div className="rw-msg err">{error}</div>}
             {note && <div className="rw-msg">{note}</div>}
             {!data && !busy && !error && <p>选择代码和时点后，点击「读取快照」。</p>}
+            {data && Module && (
+              <Module key={data.at} symbol={sym.trim().toUpperCase()} at={at} request={request} />
+            )}
+            {data && tab === 6 && (
+              <Estimates key={'est' + data.at} symbol={sym} at={at} request={request} />
+            )}
             {data && tab === 0 && (
               <Company
                 data={data}
