@@ -11,6 +11,10 @@ bash scripts/rebuild.sh
 
 如果已将应用安装到个人应用程序目录，在 Finder 按 ⇧⌘G，输入 `~/Applications`，双击 **Sell the News.app**。首次按本机约定查找 `~/QuantData/US_Equities`，找不到时点「选择行情目录」。无需后台服务或 API 密钥。
 
+## 研究工作台 · ⌘3
+
+[五项研究集成、安装、运行证据和限制](docs/workbench.md)。可选 Python 3.12 环境通过 `bash scripts/install-research.sh` 单独安装。在「数据与模型」初始化各数据源。原有回测解释器与申报缓存互相隔离。
+
 ## 分钟行情
 
 点「5分」查看纽约时间的常规交易时段。旁边的箭头可切至 15、30、60 分钟，时段菜单可加入盘前盘后。按 ← → 逐根回放前，在「历史回放」设置截止时间。分钟线使用未复权价格。查看[分钟数据与 SPY 验收](docs/minutes.md)。

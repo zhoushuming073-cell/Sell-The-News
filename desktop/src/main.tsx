@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   FlaskConical,
+  PanelsTopLeft,
   ChartNoAxesCombined,
   PanelLeft,
   Plus,
@@ -21,9 +22,11 @@ import { Chart } from './Chart'
 import { Dialog, SettingsPanel, SearchBox } from './Dialogs'
 import './style.css'
 
+const Research = lazy(() => import('./workbench/Research'))
 const Lab = lazy(() => import('./lab/Lab'))
 function App() {
-  const [workspace, view] = useState<'market' | 'lab' | 'return'>('market')
+  const [workspace, view] = useState<'market' | 'lab' | 'return' | 'research'>('market')
+  const research = workspace === 'research'
   const lab = workspace === 'lab'
 
   const m = useMarket()
@@ -61,6 +64,12 @@ function App() {
   const collapse = () => update({ hidden: !p.hidden })
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.metaKey && e.key === '3') {
+        e.preventDefault()
+        dismiss()
+        view('research')
+        return
+      }
       if (e.metaKey && e.key === '2') {
         e.preventDefault()
         view('lab')
@@ -71,7 +80,7 @@ function App() {
         view('return')
         return
       }
-      if (lab && !modal) return
+      if ((lab || research) && !modal) return
       if (e.key === 'Escape') {
         dismiss()
         return
@@ -105,6 +114,16 @@ function App() {
   const busy = pending || connecting
   return (
     <div className={'app' + (p.red ? ' reverse' : '')}>
+      {research && (
+        <Suspense fallback={<div className="empty">正在读取研究模块…</div>}>
+          <Research
+            symbol={p.symbol}
+            cut={cut || ''}
+            back={() => view('return')}
+            lab={() => view('lab')}
+          />
+        </Suspense>
+      )}
       {workspace !== 'market' && (
         <div style={{ display: lab ? 'contents' : 'none' }}>
           <Suspense fallback={<div className="empty">正在载入研究工作区…</div>}>
@@ -117,12 +136,20 @@ function App() {
           </Suspense>
         </div>
       )}
-      <div style={{ display: lab ? 'none' : 'contents' }}>
+      <div style={{ display: lab || research ? 'none' : 'contents' }}>
         <header data-tauri-drag-region="">
           <div className="brand" data-tauri-drag-region="">
             <ChartNoAxesCombined size={20} />
             Sell the News
           </div>
+          <button
+            className="lab-entry research-entry"
+            title="研究工作台 · ⌘3"
+            onClick={() => view('research')}
+          >
+            <PanelsTopLeft />
+            <span>研究</span>
+          </button>
           <button title="Backtest Lab · ⌘2" className="lab-entry" onClick={() => view('lab')}>
             <FlaskConical />
             <span>回测实验室</span>

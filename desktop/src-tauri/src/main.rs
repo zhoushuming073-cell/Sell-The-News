@@ -1,3 +1,4 @@
+mod workbench;
 mod lab;
 mod market;
 mod source;
@@ -154,9 +155,11 @@ async fn audit(state: State<'_, Library>, mode: String) -> Result<Audit> {
 fn main() {
     tauri::Builder::default()
         .manage(Library::default())
+        .manage(workbench::Workbench::default())
         .manage(lab::Lab::default())
         .invoke_handler(tauri::generate_handler![
             lab::lab,
+            workbench::research,
             preferences,
             connect,
             reveal,
@@ -169,6 +172,7 @@ fn main() {
         .expect("启动失败")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<workbench::Workbench>().stop();
                 app.state::<lab::Lab>().stop()
             }
         });

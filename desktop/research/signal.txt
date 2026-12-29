@@ -1,0 +1,16 @@
+# Generated for Sell the News / LEAN. Import main.py in Backtest Lab.
+# Daily close signals only. LEAN handles execution and costs.
+def on_close(ctx):
+    row = SCORES.get(ctx.date)
+    if not row:
+        return
+    valid = [s for s in row if s in ctx.bars]
+    if not valid:
+        return
+    best = max(valid, key=row.get)
+    for s in list(ctx.positions):
+        if s != best or row[best] <= 0:
+            ctx.close(s, "排名退出")
+    if row[best] > 0:
+        ctx.candidate(best, forecast=row[best])
+        ctx.target(best, 0.9, "样本外排名第一", forecast=row[best])

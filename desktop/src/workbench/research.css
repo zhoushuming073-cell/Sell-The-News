@@ -1,0 +1,279 @@
+.rw {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  background: #0d121b;
+  color: #e5ebf4;
+}
+.rw-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.rw-menu {
+  background: #111722;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px;
+  gap: 6px;
+  width: 160px;
+  flex-shrink: 0;
+}
+.rw-menu button {
+  justify-content: flex-start;
+  gap: 12px;
+  color: #aebbd0;
+  height: 39px;
+  padding-left: 15px;
+}
+.rw-menu small {
+  padding: 10px;
+  line-height: 1.8;
+}
+.rw .on {
+  background: #172e4c;
+  color: #86c3ff;
+  border-color: #2d5d8c;
+}
+.rw .primary {
+  background: #1960b5;
+  border: 1px solid #388af2;
+  color: white;
+}
+.rw button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+.rw-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.rw-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.rw-flex {
+  flex: 1;
+}
+.rw-filter {
+  background: #111923;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 22px;
+}
+.rw-filter input:first-child {
+  width: 100px;
+  color: #87bfff;
+  font-weight: 650;
+}
+.rw input,
+.rw select,
+.rw textarea {
+  background: #101620;
+  border: 1px solid #354152;
+  border-radius: 5px;
+  color: #e0e9f6;
+  min-width: 0;
+  padding: 7px 10px;
+  font: inherit;
+  max-width: 100%;
+}
+.rw label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-width: 135px;
+  color: #b5c3d5;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.rw label:has(input[type='checkbox']) {
+  flex-direction: row;
+  align-items: center;
+}
+.rw textarea {
+  resize: vertical;
+  min-height: 110px;
+  width: 100%;
+}
+.rw main {
+  display: block;
+  overflow: auto;
+  padding: 20px 24px 44px;
+  user-select: text;
+}
+.rw h2,
+.rw h3 {
+  margin: 0;
+  font-weight: 580;
+  gap: 14px;
+}
+.rw h2 {
+  font-size: 20px;
+}
+.rw h3 {
+  font-size: 15px;
+  margin-bottom: 12px;
+}
+.rw small,
+.rw p,
+.rw summary span {
+  font-size: 12px;
+  color: #95a7be;
+  font-weight: 400;
+}
+.rw p,
+.rw pre {
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.rw p {
+  font-size: 13px;
+  color: #acbfd5;
+}
+.rw .lab-plot,
+.rw-net {
+  height: 265px;
+  width: 100%;
+  min-height: 0;
+}
+.rw section,
+.rw article,
+.rw-cards button,
+.rw-msg {
+  margin: 16px 0 0;
+  background: #141c28;
+  border: 1px solid #263344;
+  border-radius: 9px;
+  padding: 17px;
+  overflow: auto;
+}
+.rw-msg {
+  color: #82c2ff;
+  margin: 0 0 14px;
+  padding: 12px;
+}
+.rw-msg.err {
+  color: #ff8989;
+}
+.rw-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.rw-cards article,
+.rw-cards button {
+  font-size: 12px;
+  color: #a1b1c6;
+  height: auto;
+  text-align: left;
+  display: block;
+  white-space: normal;
+}
+.rw-cards strong {
+  font-size: 22px;
+  display: block;
+  font-weight: 570;
+  color: #eaf1ff;
+  margin-top: 9px;
+}
+.rw table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.rw tr,
+.rw summary {
+  border-top: 1px solid #273344;
+}
+.rw td,
+.rw th {
+  text-align: right;
+  padding: 10px 6px;
+  white-space: nowrap;
+}
+.rw td:first-child,
+.rw th:first-child {
+  text-align: left;
+}
+.rw th {
+  color: #94a9c2;
+  font-weight: 450;
+}
+.rw summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+.rw-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0009;
+  z-index: 100;
+  user-select: text;
+}
+.rw-overlay section {
+  width: min(900px, 90vw);
+}
+.rw-overlay pre {
+  max-height: 70vh;
+  overflow: auto;
+}
+@media (max-width: 1050px) {
+  .rw-menu {
+    width: 135px;
+  }
+  .rw-menu button {
+    padding-left: 7px;
+  }
+  .rw main {
+    padding: 16px;
+  }
+  .rw-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rw-filter {
+    gap: 6px;
+    padding: 8px;
+  }
+  .app > header {
+    gap: 6px;
+  }
+  .app > header .brand {
+    font-size: 14px;
+  }
+}
+@media (max-width: 920px) {
+  .app > header .brand {
+    display: none;
+  }
+}
+.rw select {
+  position: static;
+  inset: auto;
+  width: auto;
+  opacity: 1;
+}
+.rw form label {
+  align-items: stretch;
+}
+.rw label:has(input[type='checkbox']) {
+  justify-content: flex-start;
+  align-items: center;
+}
+.rw input[type='date'] {
+  width: 100%;
+}
+.rw b {
+  font-weight: 600;
+}
+.rw .rw-line > button {
+  flex-shrink: 0;
+}
