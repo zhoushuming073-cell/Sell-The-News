@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "symbol": "AAA",
+  "at": "2025-08-08T08:35:00-04:00",
+  "company": {
+    "quote": {"price": 80, "available": "2025-08-07T16:01-04:00", "source": "synthetic close"},
+    "target": {"mean": 95, "published": "2025-08-01T10:00-04:00", "available": "2025-08-01T10:01-04:00", "source": "synthetic consensus"},
+    "assumptions": {
+      "available": "2025-08-05T13:00-04:00", "source": "synthetic model",
+      "data": {"method": "FCFF", "flow": 100, "netDebt": 200, "shares": 10, "years": 5, "discount": 10, "terminal": 0, "bear": -5, "growth": 0, "bull": 8, "eps": 5, "pe": 17}
+    }
+  },
+  "events": {
+    "AAA": [{"headline":"模拟 · 新订单增加", "source":"synthetic", "published":"2025-08-08T08:00-04:00", "available":"2025-08-08T08:01-04:00","score":0.65,"confidence":0.75}],
+    "CCC": [{"headline":"模拟 · 供应商停工", "source":"synthetic", "published":"2025-08-08T07:59-04:00", "available":"2025-08-08T08:01-04:00","score":-0.8,"confidence":0.85}]
+  },
+  "market": {
+    "trading_day": true,
+    "quotes": [{"symbol":"QQQ","price":101,"previousClose":100,"observed":"2025-08-08T08:30-04:00","available":"2025-08-08T08:31-04:00","source":"synthetic"}],
+    "macro": [{"code":"VIXCLS","value":29,"date":"2025-08-07","available":"2025-08-08T00:00-04:00","source":"synthetic"}]
+  },
+  "network": {
+    "peers": ["BBB"],
+    "filings": [
+      {"symbol":"AAA","period":"2025-06-30","ref":"AAA-Q2","source":"synthetic","available":"2025-08-02T04:00Z","data":{"form":"10-Q","metrics":{"revenue":100,"gross":40}}},
+      {"symbol":"BBB","period":"2025-06-30","ref":"BBB-Q2","source":"synthetic","available":"2025-08-02T04:00Z","data":{"form":"10-Q","metrics":{"revenue":100,"gross":30}}}
+    ],
+    "edges": [
+      {"available":"2025-08-01T14:00Z","source":"synthetic","data":{"supplier":"CCC","customer":"AAA","status":"verified","start":"2025-07-01","end":"","evidence":"示例供货协议"}}
+    ]
+  },
+  "bars": [
+    {"date":"2025-08-07","available":"2025-08-07T16:01-04:00","open":79,"high":82,"low":78,"close":80,"volume":20000}
+  ],
+  "history": [
+    {"date":"2025-08-07","asOf":"2025-08-07T08:30-04:00","available":"2025-08-07T16:01-04:00","scores":{"news":0.7,"macro":-0.8,"valuation":0.2,"industry":0.3},"actual":1}
+  ]
+}

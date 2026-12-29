@@ -1,5 +1,11 @@
 # Sell the News
 
+## Portable research API · v1
+
+[新版客户端接入指南](desktop/docs/research-api.md) · [完整输入示例](desktop/examples/research-v1.json) · [独立 Python 入口](desktop/research/research_api.py)
+
+This branch adds a desktop-independent snapshot API for company valuation, consensus data, premarket conditions, peer and supply-chain analysis, and daily evidence scores. The reference workbench is optional. Scores are experimental and have no verified trading performance.
+
 ## Mac desktop app
 
 [Sell the News 0.6.0](desktop/) reads local US equity data for charting, historical replay, and backtesting with QuantConnect LEAN. It supports 5, 15, 30, and 60-minute charts alongside daily, weekly, and monthly views.
