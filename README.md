@@ -1,5 +1,11 @@
 # Sell the News
 
+## Reversal V6
+
+[Daily reversal screening and five-minute entry confirmation](research/reversal-v6/) · [Weights](research/reversal-v6/weights/) · [MIT license for this model](research/reversal-v6/LICENSE)
+
+This branch includes a standalone PyTorch research pipeline with eight walk-forward checkpoints and offline tests. Market data is supplied by the researcher.
+
 ## Mac desktop app
 
 [Sell the News 0.6.0](desktop/) reads local US equity data for charting, historical replay, and backtesting with QuantConnect LEAN. It supports 5, 15, 30, and 60-minute charts alongside daily, weekly, and monthly views.
