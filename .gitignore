@@ -1,0 +1,12 @@
+.env*
+keys/
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.token
+*.sqlite*
+*.duckdb
+*.parquet
+.DS_Store

@@ -1,6 +1,6 @@
-<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
- <defs><linearGradient id="b" x2=".2" y2="1"><stop stop-color="#293d58"/><stop offset="1" stop-color="#09101d"/></linearGradient><linearGradient id="a" x2="0" y2="1"><stop stop-color="#51f5d2"/><stop offset="1" stop-color="#1e99f4"/></linearGradient></defs>
- <rect x="105" y="105" width="814" height="814" rx="182" fill="url(#b)" stroke="#314560" stroke-width="5"/>
- <path d="M278 616V730M434 485V730M590 564V730M746 395V730" stroke="url(#a)" stroke-width="76" stroke-linecap="round"/>
- <path d="M239 514L430 338 578 414 767 226M638 226H767V350" fill="none" stroke="#f5fbff" stroke-width="47" stroke-linejoin="round" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img">
+<title>Sell the News</title>
+<defs><filter id="lift" color-interpolation-filters="sRGB" x="-15%" y="-15%" width="130%" height="130%"><feDropShadow dx="0" dy="13" stdDeviation="15" flood-color="#080a0c" flood-opacity=".25"/></filter><linearGradient id="rim" x1=".2" x2=".3" y2="1"><stop stop-color="#fff" stop-opacity=".26"/><stop offset=".36" stop-color="#fff" stop-opacity=".105"/><stop offset="1" stop-color="#fff" stop-opacity=".055"/></linearGradient></defs>
+<path d="M363 101H661C746 101 780 105 816 122C854 140 884 170 902 208C919 244 923 278 923 363V661C923 746 919 780 902 816C884 854 854 884 816 902C780 919 746 923 661 923H363C278 923 244 919 208 902C170 884 140 854 122 816C105 780 101 746 101 661V363C101 278 105 244 122 208C140 170 170 140 208 122C244 105 278 101 363 101Z" fill="#101214" stroke="url(#rim)" stroke-width="4.5" filter="url(#lift)"/>
+<g transform="translate(512 512) scale(6.38) translate(-50 -50)"><path d="M0 49 L29 18 H51 L62 29 L52 42 L41 32 L13 62Z" fill="#f1f3f4" /><g transform="rotate(180 50 50)"><path d="M0 49 L29 18 H51 L62 29 L52 42 L41 32 L13 62Z" fill="#f1f3f4" /></g><path d="M51 52 L76 18 H99 L70 52Z" fill="#c7f36a" /><g transform="rotate(180 50 50)"><path d="M51 52 L76 18 H99 L70 52Z" fill="#c7f36a" /></g></g>
 </svg>

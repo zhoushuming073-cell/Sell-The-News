@@ -62,6 +62,9 @@ class Research(unittest.TestCase):
             resolve(3)
         finish(2, 0.4)
         self.assertEqual(resolve(3), 15)
+        resolved = store.get(self.db, "run", jobs[3]["id"])
+        self.assertEqual(resolved["study"]["selectedFrom"], 3)
+        self.assertEqual(resolved["study"]["selectionMetric"], "total")
         self.assertEqual(resolve(4), 5)
         finish(3, -0.1)
         finish(4, 0.01)
@@ -89,6 +92,8 @@ class Research(unittest.TestCase):
         )
         self.assertEqual(a, b)
         self.assertEqual(len(set(map(str, a))), 3)
+        with self.assertRaises(ValueError):
+            research.plan(self.base, dict(kind="随机搜索", count=3, axes={"fast": [3, 5]}))
         self.assertEqual(
             len(
                 research.plan(

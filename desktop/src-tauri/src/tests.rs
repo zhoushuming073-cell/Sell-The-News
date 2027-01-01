@@ -65,6 +65,32 @@ fn switch_and_stale_guard() {
     assert!(sa.check().is_err());
 }
 #[test]
+fn catalog_rejects_mixed_or_missing_adjustments_and_preserves_feed_labels() {
+    let good = Fixture::new(SAMPLE);
+    let catalog = good.src().catalog().unwrap();
+    assert_eq!(catalog.modes[0].rows, 8);
+    assert_eq!(catalog.modes[0].feed, "SIP");
+    assert_eq!(catalog.modes[0].first, "2024-01-26");
+    assert_eq!(catalog.latest, "2024-07-05");
+    let mixed = Fixture::new(&SAMPLE.replace(
+        "'sip' feed",
+        "CASE WHEN rev=2 THEN 'iex' ELSE 'sip' END feed",
+    ));
+    assert_eq!(mixed.src().catalog().unwrap().modes[0].feed, "混合来源");
+    for bad in [
+        "'split'",
+        "CASE WHEN rev=2 THEN 'split' ELSE 'raw' END",
+        "CASE WHEN rev=2 THEN NULL ELSE 'raw' END",
+        "NULL::VARCHAR",
+    ] {
+        let invalid =
+            Fixture::new(&SAMPLE.replace("'raw' adjustment", &format!("{bad} adjustment")));
+        assert!(invalid.src().catalog().is_err(), "{bad}");
+    }
+    let incorrect_date = Fixture::new(&SAMPLE.replace("t::DATE trade_date", "t trade_date"));
+    assert!(incorrect_date.src().catalog().is_err());
+}
+#[test]
 fn replay_and_quotes() {
     let f = Fixture::new(SAMPLE);
     let s = f.src();

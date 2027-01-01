@@ -1,13 +1,13 @@
 # 每日买卖强度与参考价位
 
-`research/signals.py` 的 `evaluate(at, bars, factors, history)` 仅依赖 Python 3.12 标准库和纽约时区数据。按单一证券计算，无网络、数据库和系统时钟依赖。目标为下次开盘至收盘的方向。程序分别展示正负证据，允许双方同时有分。分数不代表涨跌概率、建议仓位、预期收益或订单。
+`research/integrated/signals.py` 的 `evaluate(at, bars, factors, history)` 仅依赖 Python 3.12 标准库和纽约时区数据。按单一证券计算，无网络、数据库和系统时钟依赖。目标为下次开盘至收盘的方向。程序分别展示正负证据，允许双方同时有分。分数不代表涨跌概率、建议仓位、预期收益或订单。
 
 ## 独立运行
 
 在桌面项目根目录执行以下虚构样本。方向分数为 −1 至 1，可信度为 0 至 1，时点须带时区。传入日线按当前股数口径折算，单位为美元。
 
 ```sh
-PYTHONPATH=research python3 - <<'PY'
+PYTHONPATH=research/integrated python3 - <<'PY'
 from signals import evaluate
 
 at = "2025-03-10T20:00:00Z"

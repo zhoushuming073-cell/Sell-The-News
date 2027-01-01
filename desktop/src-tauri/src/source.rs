@@ -141,29 +141,31 @@ impl Source {
     pub fn catalog(&self) -> Result<Catalog> {
         let mut modes = vec![];
         for set in &self.sets {
-            // Bind every named column, including fields not needed for min/max.
-            let sql = "SELECT min(trade_date)::VARCHAR, max(trade_date)::VARCHAR, count(*),
-                min(feed), max(feed), min(adjustment), max(adjustment),
-                typeof(any_value(trade_date)), count(adjustment)
-                FROM (SELECT symbol, trade_date, open, high, low, close, volume,
-                      ingested_at, feed, adjustment FROM @bars)";
-            let rows = set.query(sql, &[], |r| {
+            // Bind all required columns. These low-cardinality strings only need
+            // a uniformity check, not four lexicographic extrema on every bar.
+            // The CTE binds the partition paths ahead of the mode parameter.
+            let sql = "WITH published AS (SELECT symbol, trade_date, open, high, low,
+                close, volume, ingested_at, feed, adjustment FROM @bars)
+                SELECT min(trade_date)::VARCHAR, max(trade_date)::VARCHAR, count(*),
+                any_value(feed), count(DISTINCT feed), bool_and(adjustment = ?),
+                typeof(any_value(trade_date)), count(adjustment) FROM published";
+            let rows = set.query(sql, &[&set.mode], |r| {
                 Ok((
                     r.get::<_, Option<String>>(0)?,
                     r.get::<_, Option<String>>(1)?,
                     r.get::<_, i64>(2)?,
-                    r.get::<_, String>(3)?,
-                    r.get::<_, String>(4)?,
-                    r.get::<_, String>(5)?,
+                    r.get::<_, Option<String>>(3)?,
+                    r.get::<_, i64>(4)?,
+                    r.get::<_, Option<bool>>(5)?,
                     r.get::<_, String>(6)?,
-                    r.get::<_, String>(7)?,
-                    r.get::<_, i64>(8)?,
+                    r.get::<_, i64>(7)?,
                 ))
             })?;
-            let (Some(first), Some(last), count, feed, max_feed, a, b, ty, n) = &rows[0] else {
+            let (Some(first), Some(last), count, Some(feed), feeds, uniform, ty, n) = &rows[0]
+            else {
                 return Err("行情为空".into());
             };
-            if a != &set.mode || a != b || ty != "DATE" || count != n {
+            if *uniform != Some(true) || ty != "DATE" || count != n {
                 return Err("行情口径或交易日类型与分区不符".into());
             }
             modes.push(Coverage {
@@ -171,7 +173,7 @@ impl Source {
                 first: first.clone(),
                 last: last.clone(),
                 rows: *count,
-                feed: if feed == max_feed {
+                feed: if *feeds == 1 {
                     feed.to_uppercase()
                 } else {
                     "混合来源".into()
@@ -305,5 +307,102 @@ impl Source {
             }
         }
         result
+    }
+
+    /// Return a cheap read-only health summary for a data-health dashboard.
+    /// Catalog construction scans parquet rows and is reserved for connection
+    /// setup. This endpoint uses metadata captured during `locate` instead.
+    pub fn health(&self) -> Result<serde_json::Value> {
+        let current = Self::locate(&self.root).as_ref() == Ok(self);
+        let mut issues = Vec::new();
+        if !current {
+            issues.push("数据目录在检查期间发生变化，请重新连接".to_string());
+        }
+        let modes: Vec<_> = self
+            .sets
+            .iter()
+            .map(|set| {
+                let bytes: u64 = set.files.iter().map(|p| p.size).sum();
+                let latest = set
+                    .files
+                    .iter()
+                    .map(|p| p.modified.0.saturating_mul(1_000_000_000) + p.modified.1)
+                    .max()
+                    .unwrap_or_default();
+                let years: Vec<_> = set
+                    .files
+                    .iter()
+                    .filter_map(|p| {
+                        Path::new(&p.path)
+                            .parent()
+                            .and_then(|p| p.file_name())
+                            .and_then(|n| n.to_str())
+                            .and_then(|n| n.strip_prefix("year="))
+                            .map(str::to_owned)
+                    })
+                    .collect();
+                serde_json::json!({
+                    "mode": set.mode,
+                    "files": set.files.len(),
+                    "bytes": bytes,
+                    "firstYear": years.iter().min(),
+                    "lastYear": years.iter().max(),
+                    "latestModifiedNs": latest,
+                })
+            })
+            .collect();
+        let base = self.parquet_dir();
+        let auxiliary = [
+            (
+                "calendar",
+                base.join("calendar/us_trading_calendar.parquet"),
+                true,
+            ),
+            (
+                "corporateActions",
+                base.join("corporate_actions/corporate_actions.parquet"),
+                false,
+            ),
+            (
+                "assetMaster",
+                base.join("security_master/current.parquet"),
+                false,
+            ),
+            ("intraday5m", base.join("intraday_5m"), false),
+        ];
+        let auxiliary: Vec<_> = auxiliary
+            .into_iter()
+            .map(|(name, path, required)| {
+                let present = path.is_file() || path.is_dir();
+                if required && !present {
+                    issues.push(format!("缺少必需数据文件 {name}"));
+                }
+                serde_json::json!({
+                    "name": name,
+                    "present": present,
+                    "required": required,
+                })
+            })
+            .collect();
+        let status = if !current {
+            "stale"
+        } else if issues.is_empty() {
+            "healthy"
+        } else {
+            "degraded"
+        };
+        Ok(serde_json::json!({
+            "schema": "stn.data-health/v1",
+            "status": status,
+            "checkedAt": chrono::Utc::now().to_rfc3339(),
+            "source": self.root,
+            "modes": modes,
+            "auxiliary": auxiliary,
+            "issues": issues,
+            "fallback": {
+                "policy": "只读本地已发布分区，不在数据缺失时静默切换供应商",
+                "provider": "分区 feed 字段由目录审计/回测逐行核验",
+            },
+        }))
     }
 }

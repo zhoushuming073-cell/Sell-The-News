@@ -1,10 +1,12 @@
 """Project LEAN order events into the existing review schema. No execution or ledger here."""
 
+import hashlib
+import json
 import time
 from collections import defaultdict
-from math import copysign
+from math import copysign, floor
 from AlgorithmImports import OrderStatus, SplitType
-from metrics import summary, periods, histogram
+from metrics import summary, periods, histogram, _stress, _attribution
 
 
 class Report:
@@ -17,6 +19,10 @@ class Report:
         self.lots = defaultdict(list)
         self.warnings = self.feed.warnings
         self.actions = []
+        self.feed.audit["staleSplits"] = self.export.get("staleSplits", 0)
+        self.feed.audit["unpricedEvents"] = sum(
+            len(rows) for rows in self.export.get("deferred", {}).values()
+        )
         self.warnings.add(
             "LEAN 日线按万分之一美元编码，股息和拆股按 LEAN 因子精度。缺少完整历史代码映射。"
         )
@@ -32,14 +38,22 @@ class Report:
     def nav(self):
         return float(self.a.portfolio.total_portfolio_value)
 
-    def log(self, text):
-        self.logs.append(dict(date=self.date, message=str(text)[:600]))
+    def log(self, text, day=None):
+        self.logs.append(dict(date=day or self.date, message=str(text)[:600]))
 
     def collect_actions(self, data):
+        from day_protection import before_bar
+
         for div in data.dividends.values():
+            if self.cfg.get("signals"):
+                before_bar(self, div.symbol.value, "dividend", float(div.distribution))
             self.actions.append((div.symbol.value, "dividend", float(div.distribution)))
         for split in data.splits.values():
             if split.type == SplitType.SPLIT_OCCURRED:
+                if self.cfg.get("signals"):
+                    before_bar(
+                        self, split.symbol.value, "split", float(split.split_factor)
+                    )
                 self.actions.append(
                     (split.symbol.value, "split", float(split.split_factor))
                 )
@@ -50,6 +64,7 @@ class Report:
                 if kind == "split":
                     lot["qty"] /= f
                     lot["basis"] *= f
+                    lot["nominalFactor"] = lot.get("nominalFactor", lot["factor"]) / f
                     lot["factor"] /= f
                 else:
                     amount = lot["qty"] * f
@@ -66,11 +81,62 @@ class Report:
                         if not payable:
                             self.warnings.add("股息缺少发放日，保留为应收")
                         self.due[payable or "9999-12-31"] += amount
+            if kind == "split" and self.execution and self.lots[s]:
+                self.split_remainder(s, day, f)
         self.actions.clear()
         self.due = defaultdict(float, {k: v for k, v in self.due.items() if k > day})
         self.receivable = sum(self.due.values())
 
-    def capture_positions(self, bars):
+    def split_remainder(self, s, day, factor):
+        """Attribute LEAN's own cash-in-lieu without booking a fictitious sale.
+
+        Across multiple FIFO lots the fraction redeemed is shared pro rata.
+        Quantity, cash and NAV are independently checked against raw actions
+        and prices before publishing anything to the strategy or the report.
+        """
+        lots = self.lots[s]
+        ideal = sum(lot["qty"] for lot in lots)
+        if self.cfg["fractional"] or abs(ideal - round(ideal)) < 1e-8:
+            return
+        previous = self.positions.get(s)
+        actual = float(self.a.portfolio[self.symbols[s]].quantity) - sum(
+            float(e.fill_quantity)
+            for e, _, d, _ in self.events
+            if d == day and e.symbol.value == s
+        )
+        if (
+            actual <= 0
+            or abs(actual - floor(ideal)) > 1e-8
+            or not previous
+            or previous["stale"]
+        ):
+            raise ValueError(f"{day} {s} 拆股后无法核对剩余整股与碎股现金替代")
+        ref = previous["price"] * factor
+        remainder = ideal - actual
+        amount = remainder * ref
+        for lot in lots:
+            part = remainder * (lot["qty"] / ideal)
+            lot["splitCash"] = lot.get("splitCash", 0.0) + part * ref
+            lot["splitCost"] = lot.get("splitCost", 0.0) + part * lot["basis"]
+            lot["qty"] -= part
+            lot["factor"] *= actual / ideal
+        self.feed.audit.setdefault("cashInLieu", []).append(
+            dict(
+                date=day,
+                symbol=s,
+                quantity=actual,
+                fraction=remainder,
+                previousClose=previous["price"],
+                factor=factor,
+                amount=amount,
+            )
+        )
+        self.warnings.add(
+            "LEAN 对拆股碎股按拆股后的前收盘价折现。这是模拟入账，实际券商对价可能不同。"
+        )
+        self.log(f"{s} 拆股后保留 {actual:g} 股，LEAN 碎股折现 {amount:.6f} 美元")
+
+    def capture_positions(self, bars, track=True):
         self.cash = float(self.a.portfolio.cash) - self.receivable
         self.positions = {}
         for h in self.a.portfolio.values():
@@ -83,7 +149,8 @@ class Report:
                 and abs(float(h.quantity) - sum(l["qty"] for l in lots)) > 1e-5
             ):
                 raise ValueError(s + " 成交与持仓数量不同步，请核对拆股/现金替代")
-            if s not in bars:
+            stale = s not in bars or not bars[s].volume
+            if stale:
                 self.warnings.add(
                     "持仓缺少交易日行情，沿用 LEAN 估值，请检查停牌或退市"
                 )
@@ -96,9 +163,11 @@ class Report:
                 weight=value / self.nav(),
                 basis=float(h.average_price),
                 since=lots[0]["date"] if lots else self.date,
-                stale=s not in bars,
+                stale=stale,
             )
-            if s in bars:
+            if s in self.feed.links:
+                self.positions[s]["quoteSymbol"] = self.feed.links[s][0]
+            if track and not stale:
                 for lot in lots:
                     b = bars[s]
                     full = lot["date"] != self.date or lot["phase"] == "open"
@@ -120,8 +189,9 @@ class Report:
             ):
                 raise ValueError("LEAN 账户与持仓估值对账失败")
 
-    def record_events(self, bars):
-        self.fills = []
+    def record_events(self, bars, append=False):
+        if not append:
+            self.fills = []
         for e, o, d, cash in self.events:
             s = e.symbol.value
             tag = o.tag or ""
@@ -134,13 +204,26 @@ class Report:
                 ),
             )
             text = str(e.message or "")
-            guard = tag.startswith("lab-guard:")
+            bracket = tag.startswith("lab-bracket:")
+            guard = bracket or tag.startswith("lab-guard:")
             if guard and not e.fill_quantity:
                 continue
             ambiguity = guard and "ambiguous" in text
             reason = md.get("reason", tag or kind)
             if guard:
-                reason = "止损" if text.startswith("stop") else "止盈"
+                reason = {
+                    "stop": "止损",
+                    "mid": "触中线",
+                    "take": "止盈",
+                    "timeout": "持有期限",
+                }.get(text.split(":")[0], "保护单")
+                if bracket:
+                    stats = self.feed.audit["protection"]
+                    stats["midExits"] += int(reason == "触中线")
+                    stats["timeouts"] += int(reason == "持有期限")
+                    stats["conflicts"] += int(ambiguity)
+                    if self.tape:
+                        self.tape.stats["midExits"] += int(reason == "触中线")
                 if ambiguity:
                     self.conflicts += 1
                     self.log(s + " 止盈止损路径不确定 · " + self.cfg["path"])
@@ -157,14 +240,21 @@ class Report:
                 qty=float(o.quantity),
                 ambiguous=ambiguity,
             )
+            if s in self.feed.links and d >= self.feed.links[s][1]:
+                row["quoteSymbol"] = self.feed.links[s][0]
             if e.status == OrderStatus.SUBMITTED:
                 row["status"] = "已提交"
                 self.orders.append(row)
                 continue
             if e.status in (OrderStatus.INVALID, OrderStatus.CANCELED):
                 row["status"] = "拒绝" if e.status == OrderStatus.INVALID else "取消"
+                if md.get("expiry") and e.status == OrderStatus.CANCELED:
+                    row.update(reason=md["expiry"], detail=md["expiry"])
                 self.orders.append(row)
-                self.log(f"{s} {row['status']} {text}")
+                # settle_entries already logged a missed auction on its
+                # execution date. LEAN can emit the cancellation one slice later.
+                if not md.get("expiry") or e.status == OrderStatus.INVALID:
+                    self.log(f"{s} {row['status']} {row['detail'] or row['reason']}", d)
                 continue
             q, px, fee = (
                 float(e.fill_quantity),
@@ -173,15 +263,19 @@ class Report:
             )
             phase = (
                 "open"
-                if kind in ("open", "MarketOnOpen") or ":gap" in text
+                if kind in ("open", "MarketOnOpen", "channel") or ":gap" in text
                 else "close"
-                if kind in ("close", "MarketOnClose")
+                if kind in ("close", "MarketOnClose") or ":close" in text
                 else "range"
             )
             slip = 0.0
             if self.callback:
                 bp = self.cfg["slipBps"] / 10000
                 slip = abs(q) * abs(px - px / (1 + copysign(bp, q)))
+                if bracket:
+                    slip = md.get("slippage", slip)
+                if kind == "channel" and s in bars:
+                    slip = abs(q) * abs(px - round(bars[s].open, 4))
                 if kind in ("limit", "take") and s in bars:
                     slip = (
                         min(
@@ -227,16 +321,25 @@ class Report:
             l = lots[0]
             size = min(abs(q), abs(l["qty"]))
             a, b = size / abs(l["qty"]), size / abs(r["qty"])
-            cost = l["basis"] * size
+            redeemed_cost = l.get("splitCost", 0.0) * a
+            redeemed_cash = l.get("splitCash", 0.0) * a
+            cost = l["basis"] * size + redeemed_cost
             direction = copysign(1, l["qty"])
             fees = l["fee"] * a + r["fee"] * b
-            gross = (px - l["basis"]) * direction * size + l["income"] * a
+            gross = (
+                (px - l["basis"]) * direction * size
+                + l["income"] * a
+                + redeemed_cash
+                - redeemed_cost
+            )
             ret = direction * (px / l["basis"] - 1)
             self.trades.append(
                 dict(
                     symbol=s,
                     signal=l["signal"],
                     entryDate=l["date"],
+                    entryOrder=l["id"],
+                    entryFee=l["fee"] * a,
                     entry=l["fill"],
                     exitSignal=r["signal"],
                     exitDate=r["date"],
@@ -259,9 +362,15 @@ class Report:
                     ambiguous=r["ambiguous"],
                     phase=r["phase"],
                     income=l["income"] * a,
-                    split=l["factor"],
+                    split=l.get("nominalFactor", l["factor"]),
                 )
             )
+            if "quoteSymbol" in r:
+                self.trades[-1]["exitSymbol"] = r["quoteSymbol"]
+            if redeemed_cash:
+                self.trades[-1].update(splitCash=redeemed_cash, splitCost=redeemed_cost)
+                l["splitCash"] *= 1 - a
+                l["splitCost"] *= 1 - a
             q += direction * size
             for key in ("qty", "fee", "slip", "weight", "income"):
                 l[key] *= 1 - a
@@ -285,12 +394,41 @@ class Report:
             )
 
     def result(self):
+        if len(self.days) < 63:
+            self.warnings.add(
+                "样本少于 63 个交易日，滚动风险指标不可用且年化统计不稳定"
+            )
+        if len(self.days) < 252:
+            self.warnings.add(
+                "样本少于 252 个交易日，Sharpe 置信区间与年化收益仅为近似估计"
+            )
+        if len(self.trades) < 30:
+            self.warnings.add("已平仓批次少于 30 笔，胜率与尾部统计仅供参考")
+        config_digest = hashlib.sha256(
+            json.dumps(
+                self.cfg, ensure_ascii=False, sort_keys=True, allow_nan=False
+            ).encode()
+        ).hexdigest()
+        metrics = summary(self)
+        if self.feed.audit.get("execution"):
+            metrics["openUtilization"] = self.feed.audit["execution"]["openUtilization"]
+            error = abs(
+                metrics["final"]
+                - self.cfg["capital"]
+                - sum(t["net"] for t in self.trades)
+                - metrics["openPnl"]
+            )
+            self.feed.audit["execution"]["pnlError"] = error
+            if error > max(0.01, self.nav() * 1e-9):
+                raise ValueError(f"总权益与已平仓、未平仓损益不符，差额 {error:.6f}")
         return dict(
-            version="LEAN/2.5.18356 · Lab 0.6.0",
+            version="LEAN/2.5.18356 · Lab 0.7.0",
             fingerprint=self.feed.fingerprint,
-            metrics=summary(self),
+            metrics=metrics,
             periods=periods(self.days, self.cfg["capital"]),
             distribution=histogram(self.trades),
+            stress=_stress([row["daily"] for row in self.days], metrics["final"], self),
+            attribution=_attribution(self.trades, self.cfg["capital"]),
             days=self.days,
             orders=self.orders,
             trades=self.trades,
@@ -300,6 +438,7 @@ class Report:
                 self.feed.audit,
                 leanSymbols=self.export["symbols"],
                 excluded=len(self.export["skipped"]),
+                configDigest=config_digest,
             ),
             elapsed=time.monotonic() - self.start,
         )

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import duckdb
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "research"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "research" / "integrated"))
 import regime
 from common import Store, encode, stamp
 

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Loading } from '../Loading'
+import { useEffect, useState } from 'react'
 import type { ResearchProps } from './researchTypes'
 
 type Estimate = {
@@ -16,8 +17,20 @@ export function Estimates({ at, request }: ResearchProps) {
   const [key, setKey] = useState('')
   const [rows, setRows] = useState<Estimate[]>()
   const [error, fail] = useState('')
+  const [busy, wait] = useState(true)
+  useEffect(() => {
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) void load(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   async function load(sync: boolean) {
     fail('')
+    wait(true)
+    if (sync) setKey('')
     try {
       const next = await request<Estimate[]>({
         op: 'estimates',
@@ -27,7 +40,7 @@ export function Estimates({ at, request }: ResearchProps) {
     } catch (e) {
       fail(String(e))
     } finally {
-      setKey('')
+      wait(false)
     }
   }
   return (
@@ -36,7 +49,9 @@ export function Estimates({ at, request }: ResearchProps) {
         分析师一致预期　<small>Alpha Vantage · EPS 与营收</small>
       </h3>
       <div className="rw-line">
-        <button onClick={() => load(false)}>读取存档</button>
+        <button disabled={busy} onClick={() => load(false)}>
+          读取存档
+        </button>
         {!at && (
           <>
             <input
@@ -47,12 +62,14 @@ export function Estimates({ at, request }: ResearchProps) {
               value={key}
               onChange={(e) => setKey(e.target.value)}
             />
-            <button disabled={!key} onClick={() => load(true)}>
+            <button disabled={!key || busy} onClick={() => load(true)}>
               同步一致预期
             </button>
           </>
         )}
       </div>
+      {busy &&
+        (!rows ? <Loading label="正在读取一致预期存档…" /> : <p role="status">更新一致预期中…</p>)}
       {error && (
         <p role="alert" className="rw-msg err">
           {error}

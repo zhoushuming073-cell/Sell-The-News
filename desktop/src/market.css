@@ -1,0 +1,671 @@
+.market {
+  --watch-width: clamp(244px, 21.6vw, 330px);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: #0d1012;
+}
+.market-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.market-list {
+  width: var(--watch-width);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--app-surface);
+  border-right: 1px solid var(--line);
+}
+.market-groups {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 55px;
+  gap: 6px;
+  padding: 0 10px 0 13px;
+  border-bottom: 1px solid var(--line);
+}
+.market-groups button {
+  color: var(--sub);
+  padding: 0 5px;
+  font-size: 13px;
+}
+.market-groups button[aria-pressed] {
+  position: relative;
+  align-self: stretch;
+  height: auto;
+  border-radius: 0;
+}
+.market-groups button[aria-pressed='true'] {
+  font-weight: 650;
+  color: var(--app-text);
+}
+.market-groups button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  left: 4px;
+  right: 4px;
+  background: var(--app-accent);
+}
+.market-groups small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.market-groups button:nth-child(2) {
+  margin-right: auto;
+}
+.market-groups .list-icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+.market-groups button:hover,
+.unfold-watch:hover {
+  color: white;
+}
+.unfold-watch {
+  position: absolute;
+  left: 9px;
+  top: 12px;
+  padding: 0;
+  width: 29px;
+  color: var(--sub);
+  z-index: 2;
+}
+.unfold-watch + .chart-wrap .headline {
+  padding-left: 46px;
+}
+.watch-columns,
+.watch-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 1.06fr) minmax(68px, 0.94fr);
+  gap: 2px;
+  width: 100%;
+  align-items: center;
+  text-align: right;
+  padding: 0 14px 0 17px;
+}
+.watch-columns {
+  height: 33px;
+  flex: none;
+  font-size: 11px;
+  color: var(--sub);
+  border-bottom: 1px solid #ffffff0a;
+}
+.watch-columns > :first-child,
+.watch-row > :first-child {
+  text-align: left;
+}
+.watch-columns button {
+  justify-self: end;
+  padding: 0 4px;
+  margin-right: -4px;
+  height: 23px;
+  color: #bdc5cb;
+  gap: 3px;
+}
+.watch-columns button:hover {
+  color: var(--app-accent);
+}
+.watch {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.watch > div {
+  position: relative;
+}
+.watch-row {
+  height: auto;
+  min-height: 42px;
+  padding-block: 9px;
+  border-radius: 0;
+  font-size: 13px;
+  border-bottom: 1px solid #ffffff08;
+}
+.watch-row strong {
+  position: relative;
+  font-weight: 600;
+  letter-spacing: 0.05px;
+  font-size: 13px;
+}
+.watch-row small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  margin-top: 3px;
+  letter-spacing: 0;
+}
+.watch-row span {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.watch-row[data-pending] > span {
+  height: 7px;
+  width: 55%;
+  justify-self: end;
+  border-radius: 2px;
+  color: transparent;
+  background: color-mix(in srgb, var(--app-muted) 13%, transparent);
+}
+.watch-row:has(small) {
+  align-items: baseline;
+}
+.watch .current .watch-row,
+.hot100-group-row.current {
+  background: var(--app-accent-soft);
+  box-shadow: inset 3px 0 var(--app-accent);
+}
+.watch .remove {
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 17px;
+  height: 24px;
+  padding: 0;
+  background: var(--app-surface-3);
+  color: var(--app-muted);
+  opacity: 0;
+  pointer-events: none;
+}
+.watch > div:hover .remove,
+.watch .remove:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.watch > div:hover .watch-row strong,
+.watch > div:has(.remove:focus-visible) .watch-row strong {
+  transform: translateX(5px);
+}
+.watch .remove:hover {
+  color: #ff8b93;
+  background: #35262b;
+}
+.watch .add {
+  margin: 12px;
+  color: var(--app-accent);
+}
+.replay-list-note {
+  color: var(--app-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 20px 16px;
+}
+.replay-list-note button {
+  margin-top: 8px;
+  display: flex;
+  color: var(--app-accent);
+  padding: 0;
+}
+.chart-wrap {
+  min-width: 0;
+  flex: 1;
+  position: relative;
+  display: flex;
+}
+.market-list > .stn-loading,
+.hot100-group > .stn-loading {
+  padding: 14px;
+}
+.watch-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px;
+  color: var(--app-muted);
+  font-size: 12px;
+}
+.watch-error button {
+  color: var(--app-accent);
+}
+.chart-wrap > [inert] {
+  visibility: hidden;
+}
+.date-cover {
+  position: absolute;
+  inset: 0;
+}
+.date-cover .stn-loading {
+  padding: 12px var(--gutter) 20px;
+  grid-template-rows: auto 1fr;
+  align-content: stretch;
+  flex: 1;
+}
+.date-cover .stn-placeholder-plot {
+  height: 100%;
+}
+.chart-read-error {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.price-chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  container-type: inline-size;
+  --gutter: 20px;
+}
+.price-chart .headline,
+.quote-title,
+.period-controls,
+.period-switch,
+.period-picker,
+.price-chart .ohlc,
+.price-chart .averages,
+.price-chart .micro {
+  display: flex;
+  align-items: center;
+}
+.price-chart .headline {
+  min-height: 55px;
+  flex: none;
+  padding: 8px var(--gutter);
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.quote-title {
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+  min-width: 0;
+}
+.quote-title h1 {
+  font-size: 21px;
+  font-weight: 660;
+  line-height: 1.3;
+  letter-spacing: -0.5px;
+}
+.quote-title .close-label {
+  margin-left: 4px;
+}
+.quote-title button {
+  color: var(--sub);
+  width: 25px;
+  padding: 0;
+  margin-left: -5px;
+}
+.quote-title .gold {
+  color: var(--gold);
+}
+.quote-title strong {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.65px;
+}
+.quote-title b {
+  display: flex;
+  gap: 9px;
+  font-weight: 500;
+}
+.quote-title small {
+  font-size: 11px;
+  color: var(--sub);
+}
+.period-controls {
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+  color: #c3cbd0;
+}
+.period-switch {
+  gap: 1px;
+  border-radius: 8px;
+  padding: 3px;
+  background: var(--app-surface-2);
+}
+.period-controls button,
+.period-picker {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 6px;
+  gap: 5px;
+}
+.period-switch button,
+.period-switch .period-picker {
+  height: 24px;
+}
+.period-switch [aria-pressed='true'],
+.period-picker.chosen {
+  background: #343b40;
+  color: var(--app-text);
+  font-weight: 550;
+}
+.period-picker {
+  position: relative;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.period-picker:hover {
+  background-color: #ffffff10;
+}
+.period-picker:focus-within {
+  box-shadow: var(--app-focus);
+}
+.period-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  padding: 0;
+}
+.period-picker:has(select:disabled) {
+  opacity: 0.5;
+}
+.market-history {
+  border: 1px solid var(--app-edge);
+  background: var(--app-surface);
+}
+.price-chart .ohlc,
+.price-chart .averages {
+  flex: none;
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.55;
+  padding: 0 var(--gutter);
+  gap: 3px 16px;
+  flex-wrap: wrap;
+  min-height: 23px;
+}
+.price-chart .ohlc > span {
+  white-space: nowrap;
+}
+.price-chart .ohlc em:not(.up, .down) {
+  color: var(--app-text);
+}
+.price-chart .averages {
+  margin: 2px 0 7px;
+  gap: 3px 13px;
+}
+.price-chart .averages button {
+  gap: 5px;
+  font-size: 11.5px;
+  padding: 0 4px;
+  height: 23px;
+  color: #a4aeb4;
+}
+.price-chart .averages button:first-child {
+  margin-left: -4px;
+}
+.price-chart .averages button i {
+  width: 12px;
+  height: 2px;
+  border-radius: 3px;
+}
+.price-chart .averages button span {
+  color: #dbe0e2;
+}
+.price-chart .averages [aria-pressed='false'] {
+  color: #82898d;
+  text-decoration: line-through;
+}
+.price-chart .averages [aria-pressed='false'] i {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.price-chart .micro {
+  margin-left: auto;
+  gap: 8px;
+}
+.price-chart .hint {
+  margin-left: auto;
+  font-size: 11px;
+}
+.price-chart .plot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.price-chart .host {
+  position: absolute;
+  inset: 0;
+}
+.price-chart .trade-holding {
+  position: absolute;
+  top: 0;
+  width: 0;
+  z-index: 2;
+  background: rgba(199, 243, 106, 0.09);
+  pointer-events: none;
+}
+.price-chart .vol {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  top: 76%;
+  left: var(--gutter);
+  font-size: 12px;
+  color: var(--sub);
+  background: #0d1012bd;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.price-chart .plot .empty {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.market-message,
+.market-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 12px;
+}
+.market-message {
+  min-height: 36px;
+  padding: 4px 16px;
+  color: var(--gold);
+  background: #231f16;
+  border-bottom: 1px solid #e0c56727;
+  line-height: 1.5;
+}
+.market-message > span {
+  flex: 1;
+  color: #c8bda6;
+  max-height: 66px;
+  overflow: auto;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.market-message button {
+  height: 27px;
+  background: #ffffff07;
+  padding: 0 8px;
+}
+.market-message.warning {
+  color: #ff9b9b;
+  background: #301f23;
+}
+.market-message.warning > span {
+  color: inherit;
+}
+.replay {
+  gap: 8px;
+}
+.market-footer {
+  height: 29px;
+  color: var(--app-muted);
+  font-size: 11px;
+  border-top: 1px solid var(--line);
+  background: var(--app-surface);
+  gap: clamp(10px, 2vw, 28px);
+  white-space: nowrap;
+}
+.market-footer button {
+  padding: 0;
+  gap: 7px;
+  height: 22px;
+}
+.market-footer i,
+.rs-model i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--app-muted);
+}
+.market-footer .bad {
+  background: #ff8c88;
+}
+.market-footer .ready {
+  background: #61caaa;
+}
+.market-footer .waiting {
+  background: var(--gold);
+}
+.market-footer span:last-of-type {
+  margin-left: auto;
+}
+@container (max-width: 875px) {
+  .quote-title .quote-unit {
+    display: none;
+  }
+  .period-controls {
+    gap: 5px;
+  }
+  .period-controls button,
+  .period-picker {
+    padding: 0 7px;
+  }
+  .price-chart .micro {
+    font-size: 11px;
+  }
+}
+@container (max-width: 730px) {
+  .price-chart .headline,
+  .price-chart .ohlc,
+  .price-chart .averages {
+    padding-inline: 13px;
+  }
+  .quote-title {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .quote-title h1,
+  .quote-title strong {
+    font-size: 18px;
+  }
+  .quote-title b span,
+  .market-history span {
+    display: none;
+  }
+  .period-controls,
+  .period-switch {
+    gap: 1px;
+  }
+  .period-controls button,
+  .period-picker {
+    padding: 0 6px;
+  }
+  .period-controls .market-history {
+    border-color: transparent;
+  }
+  .price-chart .ohlc,
+  .price-chart .averages {
+    font-size: 11px;
+    gap: 2px 10px;
+  }
+  .price-chart .averages button {
+    font-size: 11px;
+    gap: 3px;
+  }
+}
+@media (max-width: 970px) {
+  .market {
+    --watch-width: 224px;
+  }
+  .market-groups {
+    gap: 2px;
+    padding: 0 7px;
+  }
+  .watch-row,
+  .watch-columns {
+    padding-inline: 14px 10px;
+  }
+  .watch-row,
+  .watch-row strong {
+    font-size: 12px;
+  }
+  .market-footer .visible-range {
+    display: none;
+  }
+}
+@media (max-height: 660px) {
+  .market-groups,
+  .price-chart .headline {
+    height: auto;
+    min-height: 45px;
+    padding-block: 4px;
+  }
+  .unfold-watch {
+    top: 8px;
+  }
+  .price-chart .averages {
+    margin: 0 0 3px;
+  }
+  .price-chart .ohlc {
+    min-height: 19px;
+  }
+  .market-footer {
+    height: 26px;
+  }
+}
+
+.quote-title .stock-source {
+  display: grid;
+  gap: 1px;
+  font-size: 11px;
+  line-height: 1.32;
+  margin-inline-start: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.stock-source[data-live='true'] > span {
+  color: var(--app-accent);
+}
+.stock-source time {
+  color: var(--app-muted);
+  font-size: 10px;
+}
+.stock-status {
+  max-width: 12em;
+  white-space: normal;
+}
+.watch-row small {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.watch-row > span > .rp-number {
+  vertical-align: baseline;
+}
+.price-chart .ohlc .stock-archive {
+  color: var(--app-muted);
+}
+@container (max-width: 545px) {
+  .quote-title:has(.stock-source, .stock-status) {
+    flex-wrap: wrap;
+  }
+  .quote-title .stock-source {
+    font-size: 10px;
+  }
+}

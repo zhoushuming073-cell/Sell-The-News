@@ -1,0 +1,364 @@
+.ag {
+  font-variant-numeric: tabular-nums;
+  --lift: #62d6b9;
+  --fall: #ff958c;
+}
+.ag h2,
+.ag .ag-panel h3 {
+  margin: 0;
+}
+.ag .ag-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--app-surface-2);
+  border-radius: 5px;
+  padding: 2px 9px;
+}
+.ag [data-tone='up'] {
+  color: var(--lift);
+}
+.ag [data-tone='down'] {
+  color: var(--fall);
+}
+.ag [data-tone='blank'] {
+  color: var(--app-muted);
+}
+.ag-kpis,
+.ag-summary,
+.ag-bands,
+.ag-sides {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+.ag-kpis > div,
+.ag-summary,
+.ag-panel {
+  border: 1px solid var(--app-edge);
+  border-radius: 9px;
+  background: var(--app-surface);
+  padding: 16px;
+}
+.ag-kpis > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ag-kpis b {
+  font-size: 24px;
+  font-weight: 570;
+}
+.ag-table {
+  overflow: auto;
+}
+.ag-table tbody tr {
+  cursor: pointer;
+}
+.ag .ag-table th {
+  font-size: 12px;
+}
+.ag .ag-table td,
+.ag .ag-table th {
+  padding: 10px 7px;
+}
+.ag .ag-table td button {
+  padding: 0;
+}
+.ag-pending-cell {
+  display: inline-block;
+  width: min(70%, 42px);
+  height: 6px;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--app-muted) 11%, transparent);
+}
+.ag .ag-table .ag-change {
+  text-align: left;
+  font-size: 12px;
+  color: var(--app-muted);
+  overflow: hidden;
+  max-width: 160px;
+  text-overflow: ellipsis;
+}
+.ag-point {
+  display: inline-block;
+  font-weight: 600;
+  min-width: 39px;
+  text-align: center;
+  padding: 4px;
+  border-radius: 4px;
+}
+.ag-point[data-tone='up'] {
+  background: rgba(87, 214, 154, 0.12);
+}
+.ag-point[data-tone='down'] {
+  background: rgba(255, 107, 122, 0.12);
+}
+.ag-cover {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--app-muted);
+  gap: 7px;
+  font-size: 12px;
+}
+.ag-cover i {
+  display: block;
+  height: 4px;
+  width: 40px;
+  background: var(--app-edge);
+  border-radius: 4px;
+}
+.ag-cover i i {
+  background: var(--app-accent);
+}
+.ag .ag-caption {
+  font-size: 12px;
+}
+.ag-summary {
+  grid-template-columns: 1fr 3fr;
+  align-items: center;
+  margin: 13px 0 8px;
+}
+.ag-summary .ag-point {
+  font-size: 22px;
+  margin: 5px 0;
+  background: none;
+  text-align: left;
+  padding: 0;
+}
+.ag-bands,
+.ag-sides {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+.ag-bands > div {
+  border-left: 1px solid var(--app-edge);
+  padding-left: 16px;
+}
+.ag-sides {
+  padding-top: 14px;
+  margin-bottom: 14px;
+}
+.ag-sides small,
+.ag-bands small,
+.ag-factor small,
+.ag-job small {
+  display: block;
+}
+.ag .ag-line {
+  color: var(--app-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.ag-line b {
+  color: #efbe77;
+}
+.ag-panel {
+  margin: 15px 0 0;
+  overflow: auto;
+  line-height: 1.65;
+}
+.ag-panel p {
+  color: var(--app-muted);
+}
+.ag-factor {
+  display: grid;
+  grid-template-columns: 90px 104px 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  padding: 12px 0;
+  border-top: 1px solid var(--app-edge);
+  margin-top: 8px;
+  color: var(--app-text);
+}
+.ag-job,
+.ag-history button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--app-edge);
+  margin-top: 10px;
+}
+.ag-job button {
+  flex-shrink: 0;
+}
+.ag-history button {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  padding: 6px;
+  font-size: 13px;
+}
+@media (max-width: 1020px) {
+  .ag-kpis > div {
+    padding: 10px;
+  }
+  .ag-kpis b {
+    font-size: 20px;
+  }
+  .ag-bands > div {
+    padding-left: 9px;
+  }
+  .ag .ag-table td,
+  .ag .ag-table th {
+    padding: 9px 5px;
+  }
+}
+.rv .rv-nav {
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.rv .rv-kpis > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+.rv .rv-kpis b {
+  font-size: 21px;
+}
+.rv .ag-table tbody tr {
+  cursor: default;
+}
+.rv .rv-log tbody tr {
+  cursor: pointer;
+}
+.rv .rv-log {
+  max-height: 295px;
+}
+.rv .rv-log thead {
+  position: sticky;
+  top: 0;
+  background: var(--app-surface-2);
+  z-index: 1;
+}
+.rv .rv-log [aria-selected='true'] {
+  background: var(--app-surface-2);
+}
+.rv .rv-meter {
+  display: inline-block;
+  width: 52px;
+  height: 5px;
+  background: var(--app-edge);
+  border-radius: 2px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.rv .rv-meter i {
+  display: block;
+  height: 100%;
+  background: var(--app-accent);
+  border-radius: 2px;
+}
+.rv details {
+  margin-top: 13px;
+  font-size: 13px;
+  color: var(--app-muted);
+}
+.rv summary {
+  cursor: pointer;
+  color: var(--app-accent);
+  padding: 5px 0;
+}
+.rv .rv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.rv .rv-grid span {
+  background: var(--app-surface-2);
+  padding: 10px;
+  border-radius: 4px;
+}
+@media (max-width: 1050px) {
+  .rv .rv-meter {
+    display: none;
+  }
+  .rv .rv-kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ob-kpis,
+.ob-tools {
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.rv .ag-panel details {
+  overflow-wrap: anywhere;
+}
+.rv .ag-panel form {
+  margin-top: 8px;
+}
+
+.stn-val {
+  padding: 12px 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--app-edge);
+  font-variant-numeric: tabular-nums;
+}
+.stn-val .rv-grid {
+  margin: 8px 0;
+}
+.stn-pairs {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.stn-pairs :is(th, td) {
+  padding: 6px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--app-edge);
+}
+.stn-pairs :is(th, td):first-child {
+  text-align: left;
+}
+
+.rs .ag .ag-toolbar {
+  margin-bottom: 14px;
+}
+.rs .ag .ag-toolbar button {
+  border: 1px solid var(--app-edge);
+}
+.rs .ag select[aria-label='选择研究公司'] {
+  color: var(--app-accent);
+  font-weight: 650;
+}
+.rs .ag .ob-config summary {
+  font-weight: 600;
+  color: var(--app-text);
+}
+.rs .ag .ob-config summary small {
+  margin-left: 10px;
+  font-weight: 400;
+}
+.rs .ag .ob-config[open] summary {
+  margin-bottom: 10px;
+}
+.rs .ag .ob-config form {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 8px;
+}
+.rs .ag .ob-config input.rs-wide {
+  margin: 0;
+}
+.rs .ag .ob-tools button {
+  background: var(--app-surface-2);
+  color: var(--app-muted);
+  border: 1px solid var(--edge);
+}
+.rs .ag .ob-tools button[aria-pressed='true'] {
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+  border: 1px solid transparent;
+}

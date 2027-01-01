@@ -26,7 +26,11 @@ def prepare(job):
         raise ValueError(check["issues"][0]["message"])
     job["native"] = check["native"]
     cfg["params"] = {**check["params"], **cfg["params"]}
-    feed = Feed(job["files"], cfg)
+    asof = (
+        job.get("channelSnapshot", {}).get("index", {}).get("priceAdjustment")
+        == "asof_raw"
+    )
+    feed = Feed(job["files"], cfg, asof=asof)
     if job.get("fingerprint") and feed.fingerprint != job["fingerprint"]:
         raise ValueError("排队后行情变化，请重试")
     job["fingerprint"] = feed.fingerprint
@@ -47,6 +51,9 @@ def prepare(job):
         sub = Path("Data", folder)
         sub.mkdir(parents=True)
         shutil.copyfile(base / name, sub / name)
+        if folder == "market-hours":
+            # Current and legacy LEAN launchers use different filenames.
+            shutil.copyfile(base / name, sub / "market-hours.json")
     if cfg["fractional"]:
         p = Path("Data/symbol-properties/symbol-properties-database.csv")
         lines = p.read_text().splitlines()

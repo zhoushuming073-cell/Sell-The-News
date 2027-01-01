@@ -1,0 +1,101 @@
+rank,symbol,company
+1,NVDA,Nvidia
+2,MU,Micron
+3,ANT,Anthropic
+4,SPCX,SpaceX
+5,AAPL,Apple
+6,META,Meta
+7,TSLA,Tesla
+8,MSFT,Microsoft
+9,AMZN,Amazon
+10,AVGO,Broadcom
+11,AMD,AMD
+12,SNDK,SanDisk
+13,GOOGL,Alphabet
+14,PLTR,Palantir
+15,PANW,Palo Alto Networks
+16,GOOG,Alphabet
+17,INTC,Intel
+18,CSCO,Cisco
+19,CRWD,CrowdStrike
+20,ORCL,Oracle
+21,TSM,台积电
+22,MRVL,Marvell
+23,IONQ,IonQ
+24,JPM,JPMorgan
+25,SKHY,SK hynix
+26,CRWV,CoreWeave
+27,NET,Cloudflare
+28,LLY,Eli Lilly
+29,MRNA,Moderna
+30,BRK.B,Berkshire Hathaway
+31,XOM,ExxonMobil
+32,NFLX,Netflix
+33,STX,Seagate
+34,MSTR,Strategy
+35,WMT,Walmart
+36,LRCX,Lam Research
+37,COST,Costco
+38,V,Visa
+39,GEV,GE Vernova
+40,OKTA,Okta
+41,AMAT,Applied Materials
+42,LITE,Lumentum
+43,BE,Bloom Energy
+44,MA,Mastercard
+45,S,SentinelOne
+46,WDC,Western Digital
+47,UBER,Uber
+48,APP,AppLovin
+49,GE,GE Aerospace
+50,DELL,Dell
+51,RBRK,Rubrik
+52,FTNT,Fortinet
+53,AEP,American Electric Power
+54,TXN,Texas Instruments
+55,UNH,UnitedHealth
+56,NOW,ServiceNow
+57,ABT,Abbott
+58,CRM,Salesforce
+59,BA,Boeing
+60,NBIS,Nebius
+61,CVX,Chevron
+62,IREN,IREN
+63,ANET,Arista Networks
+64,JNJ,Johnson & Johnson
+65,TMO,Thermo Fisher
+66,SHOP,Shopify
+67,BABA,Alibaba
+68,PG,Procter & Gamble
+69,RTX,RTX
+70,HOOD,Robinhood
+71,COHR,Coherent
+72,LSCC,Lattice Semiconductor
+73,WFC,Wells Fargo
+74,BAC,Bank of America
+75,ASML,ASML
+76,SNOW,Snowflake
+77,DIS,Disney
+78,GS,Goldman Sachs
+79,DDOG,Datadog
+80,CAT,Caterpillar
+81,KO,Coca-Cola
+82,QCOM,Qualcomm
+83,HD,Home Depot
+84,AMGN,Amgen
+85,IBM,IBM
+86,VLO,Valero
+87,SE,Sea
+88,ABBV,AbbVie
+89,PEP,PepsiCo
+90,AKAM,Akamai
+91,PFE,Pfizer
+92,KLAC,KLA
+93,ADBE,Adobe
+94,NTRA,Natera
+95,RKLB,Rocket Lab
+96,MS,Morgan Stanley
+97,ADI,Analog Devices
+98,SNPS,Synopsys
+99,CEG,Constellation Energy
+100,COIN,Coinbase

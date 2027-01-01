@@ -1,5 +1,10 @@
 {
   "identifier": "main",
   "windows": ["main"],
-  "permissions": ["core:window:allow-start-dragging", "core:window:allow-toggle-maximize"]
+  "permissions": [
+    "core:window:allow-start-dragging",
+    "core:window:allow-toggle-maximize",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
 }

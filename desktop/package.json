@@ -1,6 +1,6 @@
 {
   "name": "sell-the-news-desktop",
-  "version": "0.6.0",
+  "version": "2.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "package": "bash scripts/package.sh",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:ui": "node tests/ui/desktop.mjs && npm run test:quotes && npm run test:progressive",
+    "test:progressive": "node tests/ui/progressive-market.mjs && node tests/ui/progressive-research.mjs && node tests/ui/progressive-lab.mjs && node tests/ui/progressive-reversal.mjs",
+    "test:quotes": "node tests/ui/macro-live.mjs && node tests/ui/market-live.mjs"
   },
   "dependencies": {
     "@codemirror/lang-python": "6.2.1",
@@ -29,6 +32,7 @@
     "@tauri-apps/cli": "2.13.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "playwright-core": "1.66.1",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
     "vite": "7.3.8"

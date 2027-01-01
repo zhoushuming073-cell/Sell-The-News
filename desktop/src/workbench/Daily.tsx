@@ -1,3 +1,5 @@
+import { Loading } from '../Loading'
+import { Link } from '../researchShared'
 import { useState, useEffect } from 'react'
 import type { ResearchProps } from './researchTypes'
 
@@ -41,6 +43,7 @@ export function Daily({ symbol, at, request }: ResearchProps) {
   const [data, set] = useState<Panel>()
   const [error, fail] = useState('')
   const [key, setKey] = useState('')
+  const [busy, wait] = useState(true)
   useEffect(() => {
     let active = true
     request<Panel>({ op: 'daily' })
@@ -50,21 +53,26 @@ export function Daily({ symbol, at, request }: ResearchProps) {
       .catch((e) => {
         if (active) fail(String(e))
       })
+      .finally(() => {
+        if (active) wait(false)
+      })
     return () => {
       active = false
     }
   }, [request])
   async function load(action: string) {
     fail('')
+    wait(true)
     try {
       if (action === 'sync') {
+        setKey('')
         await request({ op: 'news', action, key })
       }
       set(await request<Panel>({ op: 'daily', action: action === 'archive' ? action : 'read' }))
     } catch (e) {
       fail(String(e))
     } finally {
-      setKey('')
+      wait(false)
     }
   }
   const r = data?.result
@@ -72,9 +80,18 @@ export function Daily({ symbol, at, request }: ResearchProps) {
     <>
       <div className="rw-line">
         <h2>{symbol} · 每日买卖强度</h2>
+        <small>实验性评分 · 未验证交易表现</small>
         <div className="rw-flex" />
-        <button onClick={() => load('read')}>重新计算</button>
+        <button disabled={busy} onClick={() => load('read')}>
+          重新计算
+        </button>
       </div>
+      {busy &&
+        (!data ? (
+          <Loading label={symbol + ' · 正在读取单日信号…'} variant="page" />
+        ) : (
+          <p role="status">正在更新单日信号…</p>
+        ))}
       {error && (
         <p className="rw-msg err" role="alert">
           {error}
@@ -161,7 +178,7 @@ export function Daily({ symbol, at, request }: ResearchProps) {
             </p>
             <div className="rw-line">
               <button
-                disabled={!!at || data.archived || !data.target || r.buy == null}
+                disabled={busy || !!at || data.archived || !data.target || r.buy == null}
                 onClick={() => load('archive')}
               >
                 {data.archived ? '已锁定预测' : '重新计算并锁定'}
@@ -181,7 +198,7 @@ export function Daily({ symbol, at, request }: ResearchProps) {
           </section>
           <section>
             <h3>
-              个股新闻证据　<small>本地模型及外部新闻</small>
+              个股新闻证据　<small>本机 模型全文解读 · 单条权重系数 0.5 · 可选外部新闻</small>
             </h3>
             {!at && (
               <div className="rw-line">
@@ -193,21 +210,19 @@ export function Daily({ symbol, at, request }: ResearchProps) {
                   value={key}
                   onChange={(e) => setKey(e.target.value)}
                 />
-                <button disabled={!key} onClick={() => load('sync')}>
+                <button disabled={!key || busy} onClick={() => load('sync')}>
                   拉取最新新闻
                 </button>
               </div>
             )}
-            {!data.events.length && (
-              <p>暂无可识别的近期新闻。可在「文本分析」处理原文，或接入已评分的实时事件。</p>
-            )}
+            {!data.events.length && <p>暂无可识别的近期新闻。可在「实时新闻」精读原文。</p>}
             {data.events.map((e, i) => (
               <article key={i}>
                 <b>
                   {decimal(e.score)}　{e.headline}
                 </b>
                 <p>
-                  {e.source}
+                  {e.source} <Link url={e.source} />
                   <br />
                   发布 {time(e.published)} · 可用 {time(e.available)} ET
                 </p>

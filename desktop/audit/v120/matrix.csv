@@ -1,0 +1,37 @@
+﻿source,source_type,coverage,update_method,rate_limit,estimated_latency,full_text_available,historical_availability,reliability,authorization,implementation_status,url
+Alpaca REST,聚合,全市场,60秒/加速30秒，50/页,响应头200/窗口,首请求2.124秒，发布差未知,657有字段，606原始长度≥300,本次24小时,200，14页657，长期稳定性未知,账号密钥，依套餐,运行,https://data.alpaca.markets/v1beta1/news
+Alpaca WS,聚合,全市场 *,推送及重连,未测上限,未知,依消息,REST补偿,已订阅，长期稳定性未知,账号密钥,运行,wss://stream.data.alpaca.markets/v1beta1/news
+Finnhub general,聚合,市场,50/30秒 minId,响应头60/窗口，非多密钥累加,首请求2.371秒,样本无content,本次100,200，100条，长期稳定性未知,账号密钥，按端点授权,运行,https://finnhub.io/api/v1/news
+Finnhub company,聚合,自选,300/90秒逐股,响应头60/窗口，非多密钥累加,首请求1.833秒,样本无content,日期区间，本次跨7天,200，33份4168行，最大250，长期稳定性未知,账号密钥，按端点授权,运行,https://finnhub.io/api/v1/company-news
+Benzinga,聚合,市场,45秒,未知,未知,摘要模式,增量,未实测，长期稳定性未知,无独立凭证，费用未知,保留未运行,https://api.benzinga.com/api/v2/news
+SEC Submissions,原始,申报/财报,逐股300/90秒,SEC合计≤10次/秒,未知,索引及链接,recent列表，首轮取7天,33家公司，197条样本，长期稳定性未知,实名UA，遵守公平访问,运行,https://data.sec.gov/submissions/CIK##########.json
+FRED series,宏观,利率信贷与美元等,美元6小时，其余复用,未知,未知,数据值,观察日及版本依系列,本地有数据，不能保证最新，长期稳定性未知,API Key，依各系列许可,运行,https://api.stlouisfed.org/fred/series/observations
+Treasury XML,原始,收益率日曲线,按需,未知,未知,数据值,可按年查询,200，385575字节，长期稳定性未知,公开，条款待核,仅实测，复用FRED,https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve
+Federal Register BIS,原始,出口管制,600/120秒,未知,仅有日期,索引及链接,本次20,200，20条，长期稳定性未知,公开，按条款,运行,https://www.federalregister.gov/api/v1/documents.json?conditions%5Bagencies%5D%5B%5D=industry-and-security-bureau&per_page=20
+Fed,原始,政策,600/120秒,未知,未知,摘要,只测当前响应,200 · 20项，长期稳定性未知,公开RSS,运行,https://www.federalreserve.gov/feeds/press_all.xml
+SECAtom,原始,最新申报,60/35秒,SEC合计≤10次/秒,未知,索引,只测当前响应,200 · 40项，长期稳定性未知,实名UA，公平访问,运行，生产请求100项并过滤,https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&count=40&output=atom
+FDA,原始,审批,未启用,未知,未知,未知,只测当前响应,robots，长期稳定性未知,robots响应401，停止,保留SEC公司披露,https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml
+BLS,原始,就业通胀,未启用,未知,未知,未知,只测当前响应,403，长期稳定性未知,403，停止,用FRED及发布日历,https://www.bls.gov/feed/news_release/rss.xml
+BEA,原始,增长,未启用,未知,未知,摘要,只测当前响应,200 · 52项，长期稳定性未知,旧入口跳转后目标robots受限,停用，改用FRED,https://www.bea.gov/news/rss.xml
+Treasury,原始,政策,未启用,未知,未知,网页,只测当前响应,200，长期稳定性未知,公开页，条款待核,仅探测,https://home.treasury.gov/news/press-releases
+DOJ,原始,司法,未启用,未知,未知,未知,只测当前响应,robots，长期稳定性未知,robots响应401，停止,保留SEC风险披露,https://www.justice.gov/feeds/press-releases.xml
+Commerce,原始,商务部,未启用,未知,未知,未知,只测当前响应,robots，长期稳定性未知,robots响应403，停止,转Federal Register,https://www.commerce.gov/rss.xml
+BIS,原始,出口管制,未启用,未知,未知,未知,只测当前响应,404，长期稳定性未知,入口无效,转Federal Register,https://www.bis.gov/press-releases
+FederalRegister,原始,监管文件,按需,未知,未知,索引,只测当前响应,200，长期稳定性未知,公开，按条款,使用BIS筛选版,https://www.federalregister.gov/api/v1/documents.json?per_page=5
+SAM,原始,政府合同,未启用,未知,未知,未知,只测当前响应,200，长期稳定性未知,文档要求密钥，未申请,仅文档，保留8-K,https://open.gsa.gov/api/get-opportunities-public-api/
+GlobeNewswire,分发,公司公告,300秒,未知,未知,部分内容,只测当前响应,200 · 20项，长期稳定性未知,公开RSS，需自核许可,已适配默认关,https://www.globenewswire.com/RssFeed/subjectcode/1-Company%20Announcement/feedTitle/GlobeNewswire%20-%20Company%20Announcements
+PRNewswire,分发,新闻稿,300秒,未知,未知,摘要,只测当前响应,200 · 20项，长期稳定性未知,公开RSS，需自核许可,已适配默认关,https://www.prnewswire.com/rss/news-releases-list.rss
+BusinessWire,分发,新闻稿,未启用,未知,未知,未知,只测当前响应,ReadTimeout，长期稳定性未知,超时，许可待核,未接入,https://www.businesswire.com/portal/site/home/news/industry/
+ACCESS,分发,新闻稿,未启用,未知,未知,网页,只测当前响应,200，长期稳定性未知,无已验证免费接口,未接入,https://www.accessnewswire.com/newsroom
+Newsfile,分发,新闻稿,未启用,未知,未知,空,只测当前响应,202，长期稳定性未知,202空响应,未接入,https://www.newsfilecorp.com/rss/recent
+IR,原始,IR样例,未启用,未知,未知,未知,只测当前响应,404，长期稳定性未知,样例地址失效,可配置已验证RSS,https://investor.apple.com/rss/news-releases.xml
+Newsroom,原始,企业动态样例,自配300秒,未知,未知,依订阅源,只测当前响应,200 · 20项，长期稳定性未知,公开RSS，需自核许可,通用订阅，默认关,https://www.apple.com/newsroom/rss-feed.rss
+Regulations,原始,SEC新闻稿,未启用,未知,未知,未知,只测当前响应,404，长期稳定性未知,入口无效,用EDGAR,https://www.sec.gov/newsroom/press-releases/rss
+AlpacaREST,文档,端点或授权,按需,—,—,—,—,200，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://docs.alpaca.markets/reference/news-3
+AlpacaWS,文档,端点或授权,按需,—,—,—,—,200，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://docs.alpaca.markets/docs/streaming-real-time-news
+Finnhub,文档,端点或授权,按需,—,—,—,—,200，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://finnhub.io/docs/api/company-news
+FinnDocs,文档,端点或授权,按需,—,—,—,—,200，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://finnhub.io/docs/api/market-news
+SECdocs,文档,端点或授权,按需,—,—,—,—,robots，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+SECpolicy,文档,端点或授权,按需,—,—,—,—,200，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://www.sec.gov/about/developer-resources
+FinnPricing,文档,端点或授权,按需,—,—,—,—,200，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://finnhub.io/pricing
+FRED,文档,端点或授权,按需,—,—,—,—,ReadTimeout，长期稳定性未知,文档不授予数据权利,仅查阅或探测,https://fred.stlouisfed.org/docs/api/fred/series_observations.html

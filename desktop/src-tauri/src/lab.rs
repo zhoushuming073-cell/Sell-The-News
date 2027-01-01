@@ -13,9 +13,52 @@ use std::{
     process::{Child, Command, Stdio},
     sync::{Arc, Mutex},
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
 use tauri::{Manager, State};
+
+/// Keep subprocess diagnostics useful while preventing local paths and common
+/// credential-shaped values from leaking into the webview or persisted run log.
+/// Python exceptions are intentionally summarized to a bounded single payload.
+fn sanitize_process_error(raw: &str) -> String {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let mut text = raw.replace('\r', "");
+    if !home.is_empty() {
+        text = text.replace(&home, "~");
+    }
+    let mut lines = Vec::new();
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let lower = line.to_ascii_lowercase();
+        if lower.contains("authorization:")
+            || lower.contains("api_key=")
+            || lower.contains("apikey=")
+            || lower.contains("access_token=")
+            || lower.contains("password=")
+            || lower.contains("secret=")
+        {
+            lines.push("[已隐藏敏感诊断]".to_string());
+        } else if !lines.iter().any(|item| item == line) {
+            lines.push(line.to_string());
+        }
+        if lines.len() >= 12 {
+            break;
+        }
+    }
+    let mut result = if lines.is_empty() {
+        "子进程未返回诊断信息".to_string()
+    } else {
+        lines.join("\n")
+    };
+    if result.len() > 1800 {
+        let mut cut = 1800 - '…'.len_utf8();
+        while !result.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        result.truncate(cut);
+        result.push('…');
+    }
+    result
+}
 
 #[derive(Clone)]
 struct Paths {
@@ -67,11 +110,56 @@ impl Paths {
             .map_err(|e| e.to_string())?;
         let out = child.wait_with_output().map_err(|e| e.to_string())?;
         if !out.status.success() {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().into());
+            return Err(sanitize_process_error(&String::from_utf8_lossy(
+                &out.stderr,
+            )));
         }
         serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())
     }
 }
+// Mark the native queue active even while LEAN emits no progress events.
+// A fresh mtime is a short lease, so a crash cannot disable research forever.
+struct BacktestLease {
+    stop: std::sync::mpsc::Sender<()>,
+    join: Option<thread::JoinHandle<()>>,
+}
+impl BacktestLease {
+    fn start(p: &Paths) -> Self {
+        let marker =
+            p.db.parent()
+                .unwrap()
+                .parent()
+                .unwrap()
+                .join("Research/backtest.busy");
+        let _ = fs::create_dir_all(marker.parent().unwrap());
+        let (stop, rx) = std::sync::mpsc::channel();
+        let join = thread::spawn(move || {
+            loop {
+                let _ = fs::write(&marker, b"busy");
+                if !matches!(
+                    rx.recv_timeout(Duration::from_secs(30)),
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+                ) {
+                    break;
+                }
+            }
+            let _ = fs::remove_file(marker);
+        });
+        Self {
+            stop,
+            join: Some(join),
+        }
+    }
+}
+impl Drop for BacktestLease {
+    fn drop(&mut self) {
+        let _ = self.stop.send(());
+        if let Some(t) = self.join.take() {
+            let _ = t.join();
+        }
+    }
+}
+
 struct Item {
     job: V,
     source: Source,
@@ -208,6 +296,7 @@ impl Lab {
     }
     fn simulate(&self, p: &Paths, mut item: Item) -> Result<V> {
         item.source.check()?;
+        let _busy = BacktestLease::start(p);
         if item.job["resolve"] == true {
             item.job["config"] = p.store("resolve", &json!({"id":item.job["id"]}))?;
         }
@@ -220,13 +309,27 @@ impl Lab {
             .tempdir()
             .map_err(|e| e.to_string())?;
         let dir = scratch.path().canonicalize().map_err(|e| e.to_string())?;
+        if item.job["config"]["signals"] == true {
+            // Only this queue knows the new per-run scratch directory. The
+            // renderer cannot pick a path or retrieve arbitrary frame data.
+            item.job["channelSnapshot"] = p.store(
+                "channel_snapshot",
+                &json!({"id":item.job["id"],"directory":dir}),
+            )?;
+        }
         let mut policy = format!(
             r#"(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)(allow file-write-data (literal "/dev/null"))
        (deny file-read-data (subpath "/Users")(subpath "/Volumes")(subpath "/private/var/folders")(subpath "/private/tmp")(subpath "/Applications"))(allow file-read-data (subpath "/System")(subpath "/usr/lib")(subpath "/dev")
        (subpath "/private/var/db/timezone")(literal "/private/etc/localtime")(subpath {})"#,
             json!(p.root)
         );
-        for paths in files.as_object().unwrap().values() {
+        let asof_raw = item.job["channelSnapshot"]["index"]["priceAdjustment"] == "asof_raw";
+        for (group, paths) in files.as_object().unwrap() {
+            // The task fingerprint still observes partition metadata. A raw
+            // signal job must not read vendor-adjusted quote data itself.
+            if asof_raw && matches!(group.as_str(), "all" | "split") {
+                continue;
+            }
             for file in paths.as_array().unwrap() {
                 policy.push_str(&format!("(literal {file})"));
             }
@@ -260,9 +363,12 @@ impl Lab {
                 .lines()
                 .map_while(std::result::Result::ok)
             {
-                if s.len() < 4000 {
-                    s.push_str(&line);
-                    s.push('\n')
+                // A long series of rejected orders can hide the final runtime error.
+                s.push_str(&line);
+                s.push('\n');
+                if s.len() > 8192 {
+                    let from = s.floor_char_boundary(s.len() - 6000);
+                    s.drain(..from);
                 }
             }
             s
@@ -313,7 +419,9 @@ impl Lab {
             return Err(e);
         }
         if !status.success() || !diagnostic.is_empty() {
-            return Err(format!("LEAN 进程退出 {status} {diagnostic} {text}"));
+            return Err(sanitize_process_error(&format!(
+                "LEAN 进程退出 {status} {diagnostic} {text}"
+            )));
         }
         item.source.check()?;
         let file = dir.join("report.json");
@@ -350,7 +458,10 @@ pub async fn lab(
         };
         data = json!({"path":file.path()});
     }
-    let source = if op == "submit" || op == "intraday" {
+    let source = if matches!(
+        op.as_str(),
+        "submit" | "intraday" | "health" | "research_cuts"
+    ) {
         Some(current(market)?)
     } else {
         None
@@ -378,6 +489,18 @@ pub async fn lab(
                 }
                 data["files"] = json!(source.unwrap().minute_files()?);
                 p.store("intraday", &data)
+            }
+            "health" => source.unwrap().health(),
+            "research_cuts" => {
+                let src = source.unwrap();
+                src.check()?;
+                let cuts = data["cuts"].as_object().ok_or("缺少研究快照")?;
+                if cuts.is_empty() || cuts.len() > 252 {
+                    return Err("仅支持导入 1–252 个交易日的研究快照".into());
+                }
+                // Only the native library may select the calendar file.
+                data["calendar"] = src.lab_files()["calendar"].take();
+                p.store(&op, &data)
             }
             "submit" => {
                 let src = source.unwrap();
@@ -414,8 +537,9 @@ pub async fn lab(
                 }
                 p.store("import", &json!({"path":path}))
             }
-            "import" | "check" | "save" | "versions" | "preset" | "snapshot" | "result"
-            | "plan" | "compact" | "delete" | "edit" => p.store(&op, &data),
+            "channel_catalog" | "model" | "import" | "check" | "save" | "versions" | "preset"
+            | "snapshot" | "result" | "manifest" | "plan" | "compact" | "delete" | "edit"
+            | "paper" => p.store(&op, &data),
             _ => Err("操作不支持".into()),
         }
     })
@@ -425,6 +549,107 @@ pub async fn lab(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subprocess_errors_are_bounded_and_redacted() {
+        let home = std::env::var("HOME").unwrap_or_else(|_| "/Users/tester".into());
+        let raw = format!(
+            "Traceback (most recent call last):\n  File {home}/secret.py\npassword=hunter2\napi_key=abc123\nRuntimeError: failed"
+        );
+        let safe = sanitize_process_error(&raw);
+        assert!(!safe.contains("hunter2"));
+        assert!(!safe.contains("abc123"));
+        assert!(!safe.contains(&home));
+        assert!(safe.contains("RuntimeError: failed"));
+        assert!(safe.len() <= 1800);
+    }
+
+    #[test]
+    fn subprocess_errors_keep_a_bounded_summary() {
+        let raw = (0..100)
+            .map(|_| "diagnostic line")
+            .collect::<Vec<_>>()
+            .join("\n");
+        let safe = sanitize_process_error(&raw);
+        assert!(safe.len() <= 1800);
+        assert!(safe.lines().count() <= 12);
+        let translated = sanitize_process_error(&format!("A{}", "行情".repeat(900)));
+        assert!(translated.ends_with('…'));
+        assert!(translated.len() <= 1800);
+    }
+
+    #[test]
+    #[ignore = "requires LAB_RUNTIME, LAB_SOURCE and LAB_CHANNEL_WATCH (June 2026)"]
+    fn packaged_channels() {
+        // No real Lab, Reversal or Research state is touched. Only clone a
+        // fixed-watch snapshot and read published Parquet through Source.
+        let temp = tempfile::tempdir().unwrap();
+        let watch = temp.path().join("Reversal/v7/signals.sqlite");
+        fs::create_dir_all(watch.parent().unwrap()).unwrap();
+        fs::create_dir_all(temp.path().join("Lab")).unwrap();
+        fs::copy(std::env::var_os("LAB_CHANNEL_WATCH").unwrap(), &watch).unwrap();
+        let p = Paths {
+            root: PathBuf::from(std::env::var_os("LAB_RUNTIME").unwrap())
+                .canonicalize()
+                .unwrap(),
+            db: temp.path().join("Lab/lab.sqlite"),
+        };
+        let src = Source::locate(&PathBuf::from(std::env::var_os("LAB_SOURCE").unwrap())).unwrap();
+        p.store("init", &json!({})).unwrap();
+        let catalog = p
+            .store("channel_catalog", &json!({"signalSource":"watch"}))
+            .unwrap();
+        assert_eq!(catalog["ready"], true, "{catalog}");
+        let code = r#"def on_close(ctx):
+    for s,r in ctx.signals.items():
+        if r['day'] != ctx.date or 'future_result' in r:
+            raise ValueError("Wrong session")
+        if r['v18_first'] and s not in ctx.positions:
+            ctx.channel_entry(s,.25,version="1.8",take_mid=True)
+"#;
+        let strategy = p
+            .store(
+                "save",
+                &json!({"name":"channels","project":{"main.py":code}}),
+            )
+            .unwrap();
+        let cfg = json!({"signals":true,"dayProtection":true,"symbols":["MRNA","NVDA"],
+            "start":"2026-06-01","end":"2026-06-30","maxDays":10,"takeProfit":0.05,"feeBps":5});
+        let lab = Lab::default();
+        let run = |item: V| {
+            let jobs = p
+                .store("submit", &json!({"items":[item],"files":src.lab_files()}))
+                .unwrap();
+            let ids = lab.push(p.clone(), src.clone(), jobs).unwrap();
+            let start = Instant::now();
+            while lab.0.lock().unwrap().busy {
+                assert!(start.elapsed().as_secs() < 180);
+                thread::sleep(Duration::from_millis(120));
+            }
+            let runs = p.store("list", &json!({})).unwrap();
+            let row = &runs["runs"][0];
+            assert_eq!(row["status"], "完成", "{}", row["error"]);
+            let result = p.store("result", &json!({"id":ids[0]})).unwrap();
+            let audit = &result["audit"]["execution"];
+            assert!(audit["checkedOpenEntries"].as_u64().unwrap() > 0);
+            assert_eq!(audit["fills"], audit["checkedPrices"]);
+            assert!(audit["maxNavError"].as_f64().unwrap() < 0.01);
+            assert_eq!(
+                row["manifest"]["channels"]["fingerprint"],
+                result["audit"]["channels"]["fingerprint"]
+            );
+            (ids[0].clone(), result)
+        };
+        let (id, first) = run(
+            json!({"id":strategy["id"],"version":1,"config":cfg,"channelCatalog":catalog["fingerprint"]}),
+        );
+        fs::remove_file(watch).unwrap();
+        let (_, replay) = run(json!({"fromRun":id,"config":cfg}));
+        for key in ["metrics", "days", "trades", "orders"] {
+            assert_eq!(first[key], replay[key], "replay mismatch {key}");
+        }
+    }
+
     #[test]
     #[ignore = "requires a packaged runtime and the configured local dataset"]
     fn packaged_spy() {
@@ -593,5 +818,44 @@ mod tests {
                 .any(|r| r["status"] == "失败"
                     && r["error"].as_str().unwrap().contains("intentional"))
         );
+    }
+    #[test]
+    #[ignore = "requires local Qlib signals and a packaged LEAN runtime"]
+    fn packaged_model() {
+        let scratch = tempfile::tempdir().unwrap();
+        let p = Paths {
+            root: PathBuf::from(std::env::var_os("LAB_RUNTIME").unwrap())
+                .canonicalize()
+                .unwrap(),
+            db: scratch.path().join("test.sqlite"),
+        };
+        let src = Source::locate(&PathBuf::from(std::env::var_os("LAB_SOURCE").unwrap())).unwrap();
+        let model: V =
+            serde_json::from_slice(&fs::read(std::env::var_os("LAB_SIGNALS").unwrap()).unwrap())
+                .unwrap();
+        p.store("init", &json!({})).unwrap();
+        let saved = p.store("model", &model["value"]).unwrap();
+        assert_eq!(saved["check"]["issues"], json!([]));
+        let preset = &p.store("list", &json!({})).unwrap()["presets"][0];
+        let items = json!([{"id":saved["id"],"version":1,"config":preset["config"]}]);
+        let jobs = p
+            .store("submit", &json!({"items":items,"files":src.lab_files()}))
+            .unwrap();
+        let lab = Lab::default();
+        let ids = lab.push(p.clone(), src, jobs).unwrap();
+        let start = Instant::now();
+        while lab.0.lock().unwrap().busy {
+            assert!(start.elapsed().as_secs() < 180);
+            thread::sleep(std::time::Duration::from_millis(150));
+        }
+        let run = &p.store("list", &json!({})).unwrap()["runs"][0];
+        assert_eq!(run["status"], "完成", "{}", run["error"]);
+        let result = p.store("result", &json!({"id":ids[0]})).unwrap();
+        println!(
+            "Model LEAN: {} days, {} trades",
+            result["days"].as_array().unwrap().len(),
+            result["trades"].as_array().unwrap().len()
+        );
+        assert!(!result["trades"].as_array().unwrap().is_empty());
     }
 }

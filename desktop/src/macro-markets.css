@@ -1,0 +1,211 @@
+.mmkt-view {
+  container: mmkt / inline-size;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.mmkt-pulse {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--edge);
+  margin: 12px 0 18px;
+  padding: 14px 0;
+  row-gap: 12px;
+}
+.mmkt-pulse > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline: 16px;
+}
+.mmkt-pulse > div + div {
+  border-left: 1px solid var(--edge);
+}
+.mmkt-pulse > div:first-child {
+  padding-left: 0;
+}
+.mmkt-pulse strong {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.mmkt-ad {
+  border-bottom: 1px solid var(--edge);
+  margin: -8px 0 16px;
+  padding-bottom: 10px;
+}
+.mmkt-split {
+  display: grid;
+  grid-template-columns: clamp(225px, 25%, 300px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.mmkt-part {
+  border-right: 1px solid var(--edge);
+  padding-right: 18px;
+}
+.mmkt-line {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.mmkt-part .mmkt-line:nth-child(2) {
+  margin-top: 8px;
+}
+.mmkt-ma {
+  display: grid;
+  grid-template-columns: 90px minmax(18px, 1fr) 54px;
+  text-align: right;
+}
+.mmkt-ma small {
+  white-space: nowrap;
+  text-align: left;
+}
+.mmkt-bar {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--app-edge-strong);
+}
+.mmkt-bar i {
+  background: #65d0ad;
+}
+.mmkt-bar i + i {
+  background: #ff858e;
+}
+.mmkt-ma .mmkt-bar {
+  height: 4px;
+  background: var(--edge);
+}
+.mmkt-ma .mmkt-bar i {
+  background: var(--app-accent);
+}
+.mmkt-extreme {
+  border-top: 1px solid var(--edge);
+  margin-top: 10px;
+  padding-top: 8px;
+}
+.mmkt-rotate {
+  min-width: 0;
+}
+.rs .mmkt-view .mx-grid table {
+  display: table;
+}
+.rs .mmkt-view .mx-grid {
+  max-height: min(490px, 60vh);
+  margin: 9px 0;
+}
+.rs .mmkt-view .mx-grid :is(td, th) {
+  padding-inline: 8px;
+}
+.rs .mmkt-rotate .mx-grid :is(td, th) {
+  padding: 6px;
+}
+.rs .mmkt-view .mx-grid td:first-child small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.rs .mmkt-view .mx-grid td:first-child button {
+  font-weight: 600;
+  border: none;
+  text-decoration: underline;
+  text-decoration-color: var(--app-edge-strong);
+  text-underline-offset: 3px;
+}
+.rs .mmkt-view .mx-grid td:first-child button:hover {
+  text-decoration-color: currentcolor;
+}
+.mmkt-spark {
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--app-accent);
+}
+.mmkt-fit,
+.mmkt-notes {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+.rs .mmkt-fit input {
+  width: 108px;
+}
+.rs .mmkt-fit form > b {
+  margin-right: auto;
+}
+.rs .mmkt-view .mmkt-notes {
+  color: var(--app-text);
+}
+@container mmkt (max-width: 952px) {
+  .mmkt-ad {
+    border-bottom: 1px solid var(--edge);
+    margin: -8px 0 16px;
+    padding-bottom: 10px;
+  }
+  .mmkt-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mmkt-part {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 24px;
+    padding-right: 0;
+    border-right: 0;
+  }
+  .mmkt-part > .mmkt-line:not(.mmkt-ma, .mmkt-extreme),
+  .mmkt-part > .mmkt-bar,
+  .mmkt-part > p {
+    grid-column: 1;
+  }
+  .mmkt-part > .mmkt-ma,
+  .mmkt-part > .mmkt-extreme,
+  .mmkt-part > small {
+    grid-column: 2;
+  }
+  .mmkt-part {
+    grid-auto-flow: dense;
+  }
+  .mmkt-part .mmkt-line:nth-child(2) {
+    margin-top: 0;
+  }
+  .mmkt-part > .mmkt-bar {
+    align-self: center;
+  }
+  .mmkt-extreme {
+    border: none;
+    margin: 0;
+    padding: 0;
+  }
+  .rs .mmkt-part > p {
+    margin: 0;
+  }
+  .mmkt-pulse > div {
+    padding-inline: 10px;
+  }
+}
+@container mmkt (max-width: 616px) {
+  .rs .mmkt-fit .mx-grid :is(td, th) {
+    padding-inline: 4px;
+  }
+  .mmkt-spark {
+    width: 62px;
+  }
+  .mmkt-pulse {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mmkt-pulse > div:nth-child(3) {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .mmkt-part {
+    display: block;
+  }
+  .mmkt-ma {
+    grid-template-columns: 90px 1fr 58px;
+  }
+}

@@ -10,7 +10,7 @@ from unittest.mock import patch
 import duckdb
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "research"))
+sys.path.insert(0, str(ROOT / "research" / "integrated"))
 import expectations
 import market_inputs
 import news
@@ -133,8 +133,8 @@ class Contract(unittest.TestCase):
                 [actions],
             )
             db.execute(
-                "COPY (SELECT DISTINCT trade_date FROM read_parquet(?)) TO ? (FORMAT PARQUET)",
-                [calendar, raw],
+                "COPY (SELECT DISTINCT trade_date FROM read_parquet($1)) TO $2 (FORMAT PARQUET)",
+                [raw, calendar],
             )
         rows, _ = market_inputs.bars(files, "AAA", self.at)
         self.assertEqual([r["close"] for r in rows], [40, 80])

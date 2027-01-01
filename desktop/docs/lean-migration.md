@@ -1,7 +1,5 @@
 # Sell the News 0.5.0 · 原生 LEAN 迁移与 SPY 验收
 
-> 本文记录当时的本地验收过程。文中提到的本地输出文件和旧版专用文件未随本版源码发布。
-
 ## 发行包
 
 macOS arm64，应用内置 .NET 10.0.16、CPython 3.13.18、NumPy 2.3.5、pandas 2.3.3 和 DuckDB 1.5.6。打包时从 [QuantConnect 官方仓库](https://github.com/QuantConnect/Lean/tree/78ec670f01303b9c2d6724b06af1033e3ceabbb3) 所对应的固定版本取用启动器、Python 导入文件和基础数据表。原始启动器和许可证保留在 [native/upstream](../native/upstream)。发行包的 AlgorithmImports.py 去掉了未包含的 Research 和 DataSource 可选命名空间。引擎、队列和消息组件使用 [QuantConnect.Lean.Engine 2.5.18356](https://www.nuget.org/packages/QuantConnect.Lean.Engine/2.5.18356) 及配套 NuGet 二进制，版本和依赖内容哈希见 [packages.lock.json](../native/packages.lock.json)。
@@ -10,7 +8,7 @@ macOS arm64，应用内置 .NET 10.0.16、CPython 3.13.18、NumPy 2.3.5、pandas
 
 ## 发行验收
 
-按指定范围只执行 SPY 买入持有一次。使用发行包内的资源和真实 Rust 任务队列，结果进入独立临时 SQLite。没有把验收记录插入个人任务库。发行验收日志（`lean-spy.log`） 来自 [verify.sh](../scripts/verify.sh) 与 [独立复算脚本](../scripts/audit_lab.py)。
+按指定范围只执行 SPY 买入持有一次。使用发行包内的资源和真实 Rust 任务队列，结果进入独立临时 SQLite。没有把验收记录插入个人任务库。[发行验收日志](lean-spy.log) 来自 [verify.sh](../scripts/verify.sh) 与 [独立复算脚本](../scripts/audit_lab.py)。
 
 | 项目 | 实际结果 |
 |---|---|

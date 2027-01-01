@@ -1,14 +1,16 @@
 # 新版客户端接入指南
 
+本页描述无状态的旧版快照兼容接口。2.5 客户端的本机集成路径另从留存的 `macro:state:v1` 获取[同期宏观判断](macro-environment.md)，通过 `macroFactor` 提供给个股研究。下文的旧版分数不可用于复现环境页。
+
 推荐从独立接口开始。一个请求只含一个研究对象，关联公司的新闻按股票代码分组。接口读取该时点的输入快照，返回估值、宏观环境、同行比较、产业链路径、强度、支撑压力位与数据缺口。计算过程无需网络、钥匙串或应用数据库。
 
 ## 先验证输入输出
 
-在本仓库的 `desktop` 下用 Python 3.12 运行。产业链路径使用 NetworkX 3.7。仅在缺少该包时安装它。系统需提供纽约时区数据。
+在项目根目录下用 Python 3.12 运行。产业链路径使用 NetworkX 3.7。仅在缺少该包时安装它。系统需提供纽约时区数据。
 
 ```bash
 python3 -m pip install networkx==3.7
-python3 research/research_api.py < examples/research-v1.json
+python3 research/integrated/research_api.py < examples/research-v1.json
 ```
 
 [完整输入](../examples/research-v1.json)全部为虚构数据。该例的基准 DCF 为 80 美元，反向 DCF 隐含增长率约为零，外部目标均价为 95 美元。上游停工与本公司订单增加同时出现，结果保留正负两侧证据。只有一根日线，支撑与压力为 78 和 82 美元，ATR 留空。仅用来核对接线和公式。
@@ -19,7 +21,7 @@ python3 research/research_api.py < examples/research-v1.json
 import json
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path("research").resolve()))
+sys.path.insert(0, str(Path("research/integrated").resolve()))
 from research_api import evaluate
 
 snapshot = json.loads(Path("examples/research-v1.json").read_text())
@@ -40,7 +42,7 @@ print(report["factors"], report["result"])
 | --- | --- | --- |
 | company | [company 与 calculate](valuation.md) | quote、target、assumptions 分别带 source 和 available。价格与目标均价为美元每股，模型金额与股数按百万，利率 10 表示 10%。published 省略时按 available 计龄 |
 | market | [regime.evaluate](regime.md) | quotes 为盘前报价，macro 为已选好历史版本的读数。trading_day 未核实时传 null |
-| events | [news.aggregate](../research/news.py) | 大写股票代码映射到事件列表。每条含 headline、source、published、available、score 和 confidence |
+| events | [news.aggregate](../research/integrated/news.py) | 大写股票代码映射到事件列表。每条含 headline、source、published、available、score 和 confidence |
 | network | [industry.evaluate](industry.md) | peers、form、filings、edges。有效关系须有已核实状态、原文依据和有效时间 |
 | bars | [signals.evaluate](signals.md) | 完整日线 OHLCV、date 和 available。推荐至少 15 根。收盘价用于参考价位，估值使用 company.quote |
 | history | [signals.evaluate](signals.md) | 历史预测锁定时间 asOf、目标交易日 date、当时各来源 scores、收盘标签 actual 和标签可用时间 available |

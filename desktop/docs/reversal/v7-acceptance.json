@@ -1,0 +1,213 @@
+{
+  "purpose": "仅供冻结版界面回归。after_reveal 只用于事后验收，禁止传入盲标。",
+  "version": "1.9",
+  "source": "results/scoring19/checks/test-board.json",
+  "sha256": "366f77bb3d19c25cef6d5d610f2b2cdc73f2f832ab4e1ed221ef11cc50fd122f",
+  "revision": "54189dabb015122b",
+  "sessions": 149,
+  "symbols": 100,
+  "stock_days": 14900,
+  "states": {
+    "up": 1243,
+    "absent": 11875,
+    "insufficient": 303,
+    "down": 1047,
+    "range": 432
+  },
+  "last_session": {
+    "absent": 71,
+    "insufficient": 1,
+    "down": 14,
+    "range": 5,
+    "up": 9
+  },
+  "original_focus": 70,
+  "main_counts": {
+    "shortlist": 250,
+    "first": 90,
+    "aboveOpen": 5,
+    "latest": 0
+  },
+  "rail_order": [
+    "lo0",
+    "lo",
+    "hi0",
+    "hi"
+  ],
+  "cases": [
+    {
+      "symbol": "MRNA",
+      "as_of": "2026-11-20",
+      "channel": "up",
+      "rail": [
+        172.9822,
+        196.2291,
+        239.4209,
+        262.6678
+      ],
+      "shape_entry": [
+        75.9586,
+        83.4196
+      ],
+      "selection": "follow",
+      "after_reveal": {
+        "mid": 230.04449299442666,
+        "price": 205.3,
+        "blocked": false
+      }
+    },
+    {
+      "symbol": "MRNA",
+      "as_of": "2026-10-26",
+      "channel": "absent",
+      "rail": null,
+      "shape_entry": null,
+      "selection": null,
+      "after_reveal": null
+    },
+    {
+      "symbol": "MRNA",
+      "as_of": "2026-12-16",
+      "channel": "range",
+      "rail": [
+        196.8391,
+        191.2692,
+        264.167,
+        258.5971
+      ],
+      "shape_entry": [
+        79.3177,
+        30.6469
+      ],
+      "selection": null,
+      "after_reveal": {
+        "mid": 224.79036480989876,
+        "price": 262.2,
+        "blocked": true
+      }
+    },
+    {
+      "symbol": "MRNA",
+      "as_of": "2026-12-28",
+      "channel": "absent",
+      "rail": null,
+      "shape_entry": null,
+      "selection": null,
+      "after_reveal": null
+    },
+    {
+      "symbol": "BA",
+      "as_of": "2026-08-21",
+      "channel": "range",
+      "rail": [
+        205.4587,
+        213.153,
+        230.796,
+        238.4902
+      ],
+      "shape_entry": [
+        84.4287,
+        86.9137
+      ],
+      "selection": "first",
+      "after_reveal": {
+        "mid": 226.0188847926952,
+        "price": 212.86,
+        "blocked": false
+      }
+    },
+    {
+      "symbol": "CRWD",
+      "as_of": "2026-08-26",
+      "channel": "range",
+      "rail": [
+        178.5924,
+        183.5413,
+        216.3329,
+        221.2818
+      ],
+      "shape_entry": [
+        84.2196,
+        90.2158
+      ],
+      "selection": "follow",
+      "after_reveal": {
+        "mid": 202.5384755040971,
+        "price": 208.25,
+        "blocked": true
+      }
+    },
+    {
+      "symbol": "INTC",
+      "as_of": "2026-11-06",
+      "channel": "absent",
+      "rail": null,
+      "shape_entry": null,
+      "selection": null,
+      "after_reveal": null
+    },
+    {
+      "symbol": "GOOG",
+      "as_of": "2026-06-26",
+      "channel": "down",
+      "rail": [
+        369.835,
+        338.2303,
+        403.3191,
+        371.7144
+      ],
+      "shape_entry": [
+        44.9758,
+        70.9536
+      ],
+      "selection": null,
+      "after_reveal": {
+        "mid": 354.1619668116257,
+        "price": 339.46,
+        "blocked": false
+      }
+    },
+    {
+      "symbol": "IREN",
+      "as_of": "2026-07-29",
+      "channel": "down",
+      "rail": [
+        54.5076,
+        28.8474,
+        68.7632,
+        43.103
+      ],
+      "shape_entry": [
+        52.6902,
+        68.0779
+      ],
+      "selection": null,
+      "after_reveal": {
+        "mid": 35.317263109482255,
+        "price": 32.505,
+        "blocked": false
+      }
+    },
+    {
+      "symbol": "ABBV",
+      "as_of": "2026-12-02",
+      "channel": "up",
+      "rail": [
+        267.6211,
+        287.6018,
+        286.0266,
+        306.0073
+      ],
+      "shape_entry": [
+        64.5072,
+        86.7229
+      ],
+      "selection": null,
+      "after_reveal": {
+        "mid": 297.3168705312017,
+        "price": 285.98,
+        "blocked": false
+      }
+    }
+  ]
+}

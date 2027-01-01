@@ -1,0 +1,276 @@
+{
+  "scope": "ALFRED only",
+  "catalog": 115,
+  "files": 115,
+  "results": [
+    {
+      "asof": "2005-01-01",
+      "sourceStatus": {
+        "有效": 30,
+        "尚无版本": 41,
+        "覆盖期外": 44
+      },
+      "cycle": {
+        "period": "2004-11-01",
+        "label": "扩张占优",
+        "confirmed": true,
+        "probability": 0.0064648,
+        "inputs": [
+          "PAYEMS",
+          "INDPRO",
+          "CE16OV"
+        ],
+        "speed": "加速",
+        "up": 4,
+        "down": 0,
+        "covered": 4
+      },
+      "curve": {
+        "period": "2004-11-01",
+        "target": "2005-11-01",
+        "probability": 0.0,
+        "beatsBase": null
+      },
+      "origins": 0,
+      "scored": {
+        "activity": null,
+        "forecast": null,
+        "confirmation": null
+      },
+      "futureVersionsRemovedAndCompared": true
+    },
+    {
+      "asof": "2008-09-30",
+      "sourceStatus": {
+        "有效": 31,
+        "尚无版本": 40,
+        "覆盖期外": 44
+      },
+      "cycle": {
+        "period": "2008-08-01",
+        "label": "收缩占优",
+        "confirmed": true,
+        "probability": 0.9824475,
+        "inputs": [
+          "PAYEMS",
+          "INDPRO",
+          "CE16OV"
+        ],
+        "speed": "减速",
+        "up": 0,
+        "down": 4,
+        "covered": 4
+      },
+      "curve": {
+        "period": "2008-08-01",
+        "target": "2009-08-01",
+        "probability": 0.0,
+        "beatsBase": null
+      },
+      "origins": 45,
+      "scored": {
+        "activity": null,
+        "forecast": null,
+        "confirmation": null
+      },
+      "futureVersionsRemovedAndCompared": true
+    },
+    {
+      "asof": "2020-04-30",
+      "sourceStatus": {
+        "有效": 65,
+        "尚无版本": 2,
+        "过期": 4,
+        "覆盖期外": 44
+      },
+      "cycle": {
+        "period": "2020-03-01",
+        "label": "收缩待确认",
+        "confirmed": false,
+        "probability": 0.9995758,
+        "inputs": [
+          "PAYEMS",
+          "INDPRO",
+          "CE16OV",
+          "W875RX1"
+        ],
+        "speed": "减速",
+        "up": 0,
+        "down": 5,
+        "covered": 5
+      },
+      "curve": {
+        "period": "2020-03-01",
+        "target": "2021-03-01",
+        "probability": 0.1924576,
+        "beatsBase": false
+      },
+      "origins": 184,
+      "scored": {
+        "activity": {
+          "n": 160,
+          "first": "2004-12-01",
+          "last": "2018-03-01",
+          "recessionN": 18,
+          "episodes": 1,
+          "brier": 0.0492,
+          "baseline": 0.10105,
+          "auc": 0.9785,
+          "missed": 2,
+          "falseAlarms": 8
+        },
+        "forecast": {
+          "n": 148,
+          "first": "2005-12-01",
+          "last": "2018-03-01",
+          "recessionN": 18,
+          "episodes": 1,
+          "brier": 0.11308,
+          "baseline": 0.11177,
+          "auc": 0.6224,
+          "missed": 12,
+          "falseAlarms": 7
+        },
+        "confirmation": {
+          "n": 160,
+          "confirmed": 105,
+          "abstained": 55,
+          "recessionN": 18,
+          "hit": 7,
+          "missed": 1,
+          "skipped": 10,
+          "falseAlarms": 1
+        }
+      },
+      "futureVersionsRemovedAndCompared": true
+    },
+    {
+      "asof": "2025-11-30",
+      "sourceStatus": {
+        "过期": 48,
+        "有效": 67
+      },
+      "cycle": {
+        "period": null,
+        "label": "证据不足",
+        "confirmed": false,
+        "probability": null,
+        "inputs": [],
+        "speed": null,
+        "up": 0,
+        "down": 0,
+        "covered": 0
+      },
+      "curve": {
+        "period": "2025-10-01",
+        "target": "2026-10-01",
+        "probability": 0.2704624,
+        "beatsBase": false
+      },
+      "origins": 251,
+      "scored": {
+        "activity": {
+          "n": 227,
+          "first": "2004-12-01",
+          "last": "2023-10-01",
+          "recessionN": 20,
+          "episodes": 2,
+          "brier": 0.03468,
+          "baseline": 0.08296,
+          "auc": 0.9867,
+          "missed": 2,
+          "falseAlarms": 8
+        },
+        "forecast": {
+          "n": 215,
+          "first": "2005-12-01",
+          "last": "2023-10-01",
+          "recessionN": 20,
+          "episodes": 2,
+          "brier": 0.09337,
+          "baseline": 0.08691,
+          "auc": 0.5942,
+          "missed": 14,
+          "falseAlarms": 7
+        },
+        "confirmation": {
+          "n": 227,
+          "confirmed": 162,
+          "abstained": 65,
+          "recessionN": 20,
+          "hit": 8,
+          "missed": 1,
+          "skipped": 11,
+          "falseAlarms": 1
+        }
+      },
+      "futureVersionsRemovedAndCompared": true
+    },
+    {
+      "asof": "2027-01-01",
+      "sourceStatus": {
+        "有效": 115
+      },
+      "cycle": {
+        "period": "2026-11-01",
+        "label": "扩张占优",
+        "confirmed": true,
+        "probability": 0.0128959,
+        "inputs": [
+          "PAYEMS",
+          "INDPRO",
+          "CE16OV",
+          "W875RX1"
+        ],
+        "speed": "减速",
+        "up": 5,
+        "down": 0,
+        "covered": 5
+      },
+      "curve": {
+        "period": "2026-11-01",
+        "target": "2027-11-01",
+        "probability": 0.1158749,
+        "beatsBase": false
+      },
+      "origins": 264,
+      "scored": {
+        "activity": {
+          "n": 241,
+          "first": "2004-12-01",
+          "last": "2024-12-01",
+          "recessionN": 20,
+          "episodes": 2,
+          "brier": 0.03267,
+          "baseline": 0.07909,
+          "auc": 0.9876,
+          "missed": 2,
+          "falseAlarms": 8
+        },
+        "forecast": {
+          "n": 229,
+          "first": "2005-12-01",
+          "last": "2024-12-01",
+          "recessionN": 20,
+          "episodes": 2,
+          "brier": 0.11467,
+          "baseline": 0.08202,
+          "auc": 0.5709,
+          "missed": 14,
+          "falseAlarms": 20
+        },
+        "confirmation": {
+          "n": 241,
+          "confirmed": 176,
+          "abstained": 65,
+          "recessionN": 20,
+          "hit": 8,
+          "missed": 1,
+          "skipped": 11,
+          "falseAlarms": 1
+        }
+      },
+      "futureVersionsRemovedAndCompared": true
+    }
+  ]
+}

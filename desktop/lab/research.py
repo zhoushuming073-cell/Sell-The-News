@@ -34,6 +34,8 @@ def windows(cfg, spec):
 
 
 def plan(base, spec):
+    if not isinstance(spec, dict):
+        raise ValueError("实验配置必须是对象")
     cfg = validate(base["config"])
     kind = spec["kind"]
     axes = {}
@@ -42,6 +44,8 @@ def plan(base, spec):
             raise ValueError("请先在回测配置里设置非零的止盈与止损")
         axes = {"path": ["conservative", "optimistic"]}
     elif kind == "成本压力":
+        if "fees" not in spec or "slips" not in spec:
+            raise ValueError("成本压力需要手续费和滑点候选值")
         axes = {"feeBps": spec["fees"], "slipBps": spec["slips"]}
     elif kind == "因子消融":
         key = spec["factor"]
@@ -49,7 +53,9 @@ def plan(base, spec):
             raise ValueError("需要布尔型因子参数")
         axes = {key: [True, False]}
     elif kind in ("网格搜索", "随机搜索", "Walk-forward"):
-        axes = spec["axes"]
+        axes = spec.get("axes")
+        if not isinstance(axes, dict):
+            raise ValueError("参数搜索需要候选轴对象")
         if not 1 <= len(axes) <= 2 or set(axes) - set(cfg["params"]):
             raise ValueError("请选择一至两个策略参数")
     else:
@@ -65,7 +71,11 @@ def plan(base, spec):
             raise ValueError(k + " 候选值重复")
     n = prod(map(len, axes.values()))
     if kind == "随机搜索":
-        count = int(spec["count"])
+        if type(spec.get("seed")) is not int:
+            raise ValueError("随机搜索必须提供整数随机种子")
+        count = spec.get("count")
+        if type(count) is not int:
+            raise ValueError("抽样次数须为整数")
         if not 1 <= count <= min(n, 128):
             raise ValueError("抽样次数超出可用组合或 128 上限")
         indices = Random(spec["seed"]).sample(range(n), count)
@@ -172,5 +182,13 @@ def resolve(run, runs):
         parents, key=lambda r: (-r["metrics"]["total"], r["study"]["trial"])
     )[study["rank"]]
     run["config"]["params"] = winner["config"]["params"]
-    study.update(values=winner["study"]["values"], parent=winner["id"])
+    # Keep the selection universe in the audit trail. Selecting the best of
+    # many trials is a source of optimistic bias even when the dependency
+    # boundaries are valid, so downstream review can see the multiplicity.
+    study.update(
+        values=winner["study"]["values"],
+        parent=winner["id"],
+        selectedFrom=len(parents),
+        selectionMetric="total",
+    )
     return run

@@ -1,16 +1,12 @@
 # Sell the News
 
-## Portable research API · v1
+## Mac desktop app · 2.6.0
 
-[新版客户端接入指南](desktop/docs/research-api.md) · [完整输入示例](desktop/examples/research-v1.json) · [独立 Python 入口](desktop/research/research_api.py)
+[Setup and data guide](desktop/README.md) · [Reversal and backtesting](desktop/docs/reversal/2.6.md) · [Frozen models](desktop/channels/models/) · [Research API](desktop/research/integrated/research_api.py)
 
-This branch adds a desktop-independent snapshot API for company valuation, consensus data, premarket conditions, peer and supply-chain analysis, and daily evidence scores. The reference workbench is optional. Scores are experimental and have no verified trading performance.
+Sell the News runs local market research, daily chart review and LEAN backtests on Apple Silicon Macs. The repository includes the V1.8 and V1.9 inference code, shared channel detector, six frozen model artifacts and a [SHA-256 manifest](desktop/channels/models/weights.json). Supply your own market history and provider credentials. Review databases, private labels and personalized adjustments stay on your device.
 
-## Mac desktop app
-
-[Sell the News 0.6.0](desktop/) reads local US equity data for charting, historical replay, and backtesting with QuantConnect LEAN. It supports 5, 15, 30, and 60-minute charts alongside daily, weekly, and monthly views.
-
-The repository contains the source and build scripts for Apple Silicon Macs. Supply your own Parquet data. See the [setup and data format guide](desktop/README.md) and the [strategy guide](desktop/docs/strategy.md) (both in Chinese).
+The [MIT license](LICENSE) covers the project's original code and frozen model weights. Third-party components and data remain subject to their respective licenses and terms. Model scores are experimental and do not predict a probability of profit.
 
 ## Why I Started This Project
 

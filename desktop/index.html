@@ -3,10 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/scripts/icon.svg" />
     <title>Sell the News</title>
   </head>
-  <body style="margin: 0; background: #0c1017">
-    <div id="root"></div>
+  <body style="margin: 0; background: #0c0e10">
+    <div id="root">
+      <div class="app" role="status" aria-label="正在打开 Sell the News">
+        <header class="app-bar" data-tauri-drag-region="">
+          <div class="wordmark">
+            <img src="/src/brand.svg" alt="" width="20" height="20" />
+            <span>Sell the News</span>
+          </div>
+        </header>
+        <div class="stn-loading" data-layout="page">
+          <span class="stn-loading-label">读取自选与行情设置</span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

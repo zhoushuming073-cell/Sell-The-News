@@ -2,10 +2,10 @@
 
 ## 给新版桌面端的最小接口
 
-从 `desktop` 运行以下例子。只需 `research/valuation.py` 和同目录的 `common.py`，使用 Python 标准库。纯计算无需 SQLite 文件、行情库、密钥或界面。示例数字只用于验证公式，不对应证券。
+从项目根目录运行以下例子。只需 `research/integrated/valuation.py` 和同目录的 `common.py`，使用 Python 标准库。纯计算无需 SQLite 文件、行情库、密钥或界面。示例数字只用于验证公式，不对应证券。
 
 ```bash
-PYTHONPATH=research python - <<'PY'
+PYTHONPATH=research/integrated python - <<'PY'
 from valuation import assumptions, calculate, reverse
 
 inputs = {
@@ -76,4 +76,4 @@ SEC 提示使用截止前最近一期 10-K。按申报编号、财年末、330 �
 
 `factor(store, symbol, at, price)` 用传入报价和已保存材料评分。基准 DCF 自保存起 180 天内权重 0.6，目标均价自发布起 90 天内权重 0.4。各项将相对股价的差值比例除以 0.5 并截断到 [−1, 1]，有效项加权平均。置信度为有效权重之和，表示数据覆盖程度。以上为研究参数，未做收益校准。无正报价或两项均缺失时 `score=null`。旧假设和目标价不会自动调整拆股，发生股本变化时须更新。
 
-在 `desktop` 下执行 `python -m unittest discover -s tests/workbench -p 'test_valuation.py' -v`。外部接口采用离线响应测试，未验证付费账户连通性。
+在项目根目录下执行 `python -m unittest discover -s tests/workbench -p 'test_valuation.py' -v`。外部接口采用离线响应测试，未验证付费账户连通性。

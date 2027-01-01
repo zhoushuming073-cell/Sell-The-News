@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import {
   api,
   format,
@@ -11,6 +11,7 @@ import {
   type Submit,
 } from './types'
 import { heat } from './Plot'
+import { modes } from '../model'
 const series = (s: string) =>
   s.trim()
     ? s
@@ -76,6 +77,13 @@ export function Studies({
     [y, second] = useState('')
   const [group, select] = useState(''),
     [preview, plan] = useState<Submit[]>([])
+  // A preserved draft may outlive the base configuration. Never submit a preview for an older one.
+  const revision = useRef(0)
+  function invalidate() {
+    revision.current++
+    plan([])
+  }
+  useEffect(invalidate, [c])
   const groups = [
     ...new Set(
       db.runs
@@ -89,6 +97,16 @@ export function Studies({
     .sort((a, b) => a.study!.trial - b.study!.trial)
   const walk = kind === 'Walk-forward'
   const axes = walk || kind.endsWith('搜索')
+  const unavailable =
+    s?.check.native && ['成本压力', '路径敏感性'].includes(kind)
+      ? '原生策略请在源码中将成本或保护单模型作为可研究参数。'
+      : axes && !numeric.length
+        ? '此策略没有可用于参数搜索的数值参数。'
+        : kind === '因子消融' && !flags.length
+          ? '此策略没有可切换的布尔参数。'
+          : kind === '路径敏感性' && (!c?.stopLoss || !c?.takeProfit)
+            ? '请先在回测配置中设置非零的止盈和止损。'
+            : ''
   const selector = (value: string, set: (k: string) => void, key: string) => (
     <label>
       {key === 'x' ? '参数一' : '参数二'}
@@ -115,7 +133,7 @@ export function Studies({
     </label>
   )
   function submit(form: HTMLFormElement) {
-    if (!s || !c) return
+    if (!s || !c || unavailable) return
     const v = (k: string) => String(new FormData(form).get(k) || '')
     const spec = {
       kind,
@@ -129,100 +147,118 @@ export function Studies({
       validation: +v('validation'),
       test: +v('test'),
     }
-    if (s.check.native && ['成本压力', '路径敏感性'].includes(kind)) {
-      a.fail('原生策略请在源码中将成本或保护单模型作为可研究参数')
-      return
-    }
+    const request = ++revision.current
     api<Submit[]>('plan', { base: { id: s.id, name: s.name, version: s.version, config: c }, spec })
-      .then(plan)
-      .catch(a.fail)
+      .then((result) => {
+        if (request === revision.current) plan(result)
+      })
+      .catch((e) => {
+        if (request === revision.current) a.fail(e)
+      })
   }
   return (
     <div className="split">
-      <form
-        className="study-form"
-        onChange={() => plan([])}
-        onSubmit={(e) => {
-          e.preventDefault()
-          submit(e.currentTarget)
-        }}
-      >
-        <h3>新建实验</h3>
-        <button type="button" className="active" onClick={() => a.go('回测')}>
-          {s?.name || '先选择策略'} · 修改配置
-        </button>
-        <p>
-          {c?.start} – {c?.end}
-          <br />
-          {c?.market ? '全市场' : c?.symbols.join(' ')} · {c?.mode} · {c?.capital} USD
-        </p>
-        <label>
-          实验类型
-          <select value={kind} onChange={(e) => mode(e.target.value)}>
-            {['网格搜索', '随机搜索', 'Walk-forward', '因子消融', '成本压力', '路径敏感性'].map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
-        </label>
-        {axes && (
-          <>
-            {selector(
-              x,
-              (k) => {
-                first(k)
-                second('')
-              },
-              'x',
-            )}
-            {field('候选值', 'x', String(c?.params[x] ?? ''))}
-            {selector(y, second, 'y')}
-            {y && field('候选值', 'y', String(c?.params[y]))}
-            <p>数值以逗号分隔。一次最多 128 个任务，保留全部结果。</p>
-          </>
-        )}
-        {kind === '随机搜索' && (
-          <>
-            {field('随机种子', 'seed', 42, true)}
-            {field('不放回抽样', 'count', 1, true)}
-          </>
-        )}
-        {kind === '因子消融' && (
-          <>
-            <label>
-              因子开关
-              <select name="factor" required>
-                {flags.map((k) => (
+      {!s || !c ? (
+        <aside className="study-form">
+          <h3>暂无可用策略</h3>
+          <button className="primary" onClick={() => a.go('策略')}>
+            新建或导入策略
+          </button>
+        </aside>
+      ) : (
+        <form
+          className="study-form"
+          onChange={invalidate}
+          onSubmit={(e) => {
+            e.preventDefault()
+            submit(e.currentTarget)
+          }}
+        >
+          <h3>新建实验</h3>
+          <button type="button" className="active" onClick={() => a.go('回测')}>
+            {s.name} · 修改配置
+          </button>
+          <p>
+            {c.start} – {c.end}
+            <br />
+            {c.market ? '全市场' : c.symbols.join(' ')} · {modes[c.mode]} · {c.capital} USD
+          </p>
+          <label>
+            实验类型
+            <select value={kind} onChange={(e) => mode(e.target.value)}>
+              {['网格搜索', '随机搜索', 'Walk-forward', '因子消融', '成本压力', '路径敏感性'].map(
+                (k) => (
                   <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
-            <p>使用布尔参数分别开启和关闭因子，例如动态仓位策略的 trend。</p>
-          </>
-        )}
-        {kind === '成本压力' && (
-          <>
-            {field('佣金 bp', 'fees', '0, 2, 5')}
-            {field('滑点 bp', 'slips', '0, 5, 10')}
-            <p>固定佣金和每股费用沿用回测配置。</p>
-          </>
-        )}
-        {kind === '路径敏感性' && (
-          <p>保持其他配置一致，对同日双触发分别执行保守与乐观处理。需先设置止盈和止损。</p>
-        )}
-        {walk && (
-          <>
-            {field('训练月数', 'train', 24, true)}
-            {field('验证月数', 'validation', 6, true)}
-            {field('样本外月数', 'test', 6, true)}
-            <p>
-              每折按样本外月数滚动。训练区间总收益前两组进入验证，验证优胜组只运行一次样本外。各段重新建仓，不拼接净值。尾部不足一折的日期不使用。
-            </p>
-          </>
-        )}
-        <button className="primary" disabled={!s || !c || !!s.check.issues.length}>
-          预览组合
-        </button>
-      </form>
+                ),
+              )}
+            </select>
+          </label>
+          {unavailable ? (
+            <p role="status">{unavailable}</p>
+          ) : (
+            <>
+              {axes && (
+                <>
+                  {selector(
+                    x,
+                    (k) => {
+                      first(k)
+                      second('')
+                    },
+                    'x',
+                  )}
+                  {field('候选值', 'x', String(c.params[x] ?? ''))}
+                  {numeric.length > 1 && selector(y, second, 'y')}
+                  {y && field('候选值', 'y', String(c.params[y]))}
+                  <p>数值以逗号分隔。一次最多 128 个任务，保留全部结果。</p>
+                </>
+              )}
+              {kind === '随机搜索' && (
+                <>
+                  {field('随机种子', 'seed', 42, true)}
+                  {field('不放回抽样', 'count', 1, true)}
+                </>
+              )}
+              {kind === '因子消融' && (
+                <>
+                  <label>
+                    因子开关
+                    <select name="factor" required>
+                      {flags.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <p>使用布尔参数分别开启和关闭因子，例如动态仓位策略的 trend。</p>
+                </>
+              )}
+              {kind === '成本压力' && (
+                <>
+                  {field('佣金 bp', 'fees', '0, 2, 5')}
+                  {field('滑点 bp', 'slips', '0, 5, 10')}
+                  <p>固定佣金和每股费用沿用回测配置。</p>
+                </>
+              )}
+              {kind === '路径敏感性' && (
+                <p>保持其他配置一致，对同日双触发分别执行保守与乐观处理。需先设置止盈和止损。</p>
+              )}
+              {walk && (
+                <>
+                  {field('训练月数', 'train', 24, true)}
+                  {field('验证月数', 'validation', 6, true)}
+                  {field('样本外月数', 'test', 6, true)}
+                  <p>
+                    每折按样本外月数滚动。训练区间总收益前两组进入验证，验证优胜组只运行一次样本外。各段重新建仓，不拼接净值。尾部不足一折的日期不使用。
+                  </p>
+                </>
+              )}
+            </>
+          )}
+          <button className="primary" disabled={!!s.check.issues.length || !!unavailable}>
+            预览组合
+          </button>
+        </form>
+      )}
       <div className="jobs">
         {preview.length ? (
           <>
@@ -270,11 +306,17 @@ export function Studies({
                 </select>
               )}
             </div>
-            <div className="help">
-              重复筛选会放大样本内收益。先确定试验范围，保留样本外结果用于最终评估。热力图显示总收益，空白表示未抽取。
-            </div>
+            {(s || runs.length > 0) && (
+              <div className="help">
+                重复筛选会放大样本内收益。先确定试验范围，保留样本外结果用于最终评估。
+                {runs.length > 0 &&
+                  runs[0].study?.axes[1] &&
+                  !runs[0].study.fold &&
+                  '热力图显示总收益，空白表示未抽取。'}
+              </div>
+            )}
             {!runs.length ? (
-              <div className="blank">预览参数组合后提交第一组实验</div>
+              <div className="blank">{s ? '预览参数组合后提交第一组实验' : '暂无实验记录'}</div>
             ) : (
               <div className="scroll">
                 <Matrix rows={runs} />

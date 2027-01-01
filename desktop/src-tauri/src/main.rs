@@ -1,6 +1,8 @@
-mod workbench;
 mod lab;
 mod market;
+mod ollama;
+mod research;
+mod reversal;
 mod source;
 #[cfg(test)]
 mod tests;
@@ -154,12 +156,40 @@ async fn audit(state: State<'_, Library>, mode: String) -> Result<Audit> {
 }
 fn main() {
     tauri::Builder::default()
+        .on_page_load(|view, load| {
+            if view.label() != "main" || !matches!(load.event(), tauri::webview::PageLoadEvent::Finished) {
+                return;
+            }
+            if view.app_handle().config().identifier == "com.sellthenews.channels.reversalpreview"
+                && std::env::var_os("STN_REVERSAL_CHECK").is_some()
+            {
+                let _ = view.eval(include_str!("../../tests/channels/native.js"));
+            } else if std::env::args_os().any(|a|a=="--show-reversal") {
+                let _=view.eval(r#"(() => {
+                    let tries=0;
+                    const open=()=>{const b=document.querySelector('.app-bar nav button:nth-child(4)');
+                    if(b)b.click(); else if(++tries<60)setTimeout(open,50)};
+                    open();
+                })()"#);
+            }
+        })
+        .setup(|app| {
+            if app.config().identifier.ends_with(".reversalpreview") {
+                return Ok(());
+            }
+            research::start_agent(app.handle().clone());
+            // Independent of the news collector, even when collection is paused.
+            tauri::async_runtime::spawn_blocking(ollama::start);
+            Ok(())
+        })
         .manage(Library::default())
-        .manage(workbench::Workbench::default())
+        .manage(research::Collector::default())
         .manage(lab::Lab::default())
+        .manage(reversal::Studio::default())
         .invoke_handler(tauri::generate_handler![
             lab::lab,
-            workbench::research,
+            research::research,
+            reversal::reversal,
             preferences,
             connect,
             reveal,
@@ -172,7 +202,7 @@ fn main() {
         .expect("启动失败")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
-                app.state::<workbench::Workbench>().stop();
+                app.state::<research::Collector>().stop();
                 app.state::<lab::Lab>().stop()
             }
         });

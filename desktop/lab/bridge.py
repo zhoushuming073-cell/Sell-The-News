@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import time
 from collections import defaultdict, deque
 from copy import deepcopy
@@ -28,6 +29,9 @@ from identity import version
 from strategy import Context
 from reporting import Report
 from requests_lab import submit
+from channel_archive import SignalTape
+from day_protection import settle_entries, settle_guards
+from execution_audit import ExecutionAudit
 
 
 def send(**obj):
@@ -40,14 +44,23 @@ def send(**obj):
 
 
 class Session(Report):
-    def __init__(self, algo, job, callback, params):
+    def __init__(self, algo, job, callback, params, stream=None):
         self.a, self.cfg, self.callback, self.params = (
             algo,
             job["config"],
             callback,
             params,
         )
-        self.feed = Feed(job["files"], self.cfg)
+        asof = (
+            job.get("channelSnapshot", {}).get("index", {}).get("priceAdjustment")
+            == "asof_raw"
+        )
+        self.feed = Feed(job["files"], self.cfg, asof=asof)
+        self.dated_income = None
+        if asof:
+            from timed_actions import DatedIncome
+
+            self.dated_income = DatedIncome()
         if self.feed.fingerprint != job["fingerprint"]:
             raise ValueError("行情版本已变化")
         self.minutes = None
@@ -66,6 +79,26 @@ class Session(Report):
         self.count = 0
         self.export = json.loads(Path("audit.json").read_text())
         self.init_report()
+        self.pending_channels = {}
+        self.open_channels = {}
+        self.today_signals = {}
+        self.execution = None
+        self.tape = None
+        if self.cfg.get("signals"):
+            snapshot = job.pop("channelSnapshot")
+            self.tape = SignalTape(snapshot, stream, self.feed)
+        if self.cfg.get("dayProtection"):
+            self.execution = ExecutionAudit(self.cfg)
+            self.feed.audit["execution"] = self.execution.stats
+            self.feed.audit["protection"] = dict(
+                checked=0, sameDayExits=0, midExits=0, timeouts=0, conflicts=0
+            )
+            self.warnings.add(
+                "预设保护从实际开盘成交日生效。含买入日，第 N 日先判断保护再到期收盘。期末持仓按市值计。"
+            )
+            self.warnings.add(
+                "日线触价模拟不含竞价队列或部分成交。开盘跳空优先，同日双触按所选路径处理。"
+            )
 
     def initialize(self):
         c, a = self.cfg, self.a
@@ -102,6 +135,8 @@ class Session(Report):
                 self.subscribe(s)
 
     def subscribe(self, s, bar=None):
+        if not isinstance(s, str) or not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,14}", s):
+            raise ValueError("股票代码无效")
         if s in self.symbols:
             return self.symbols[s]
         if s in self.export["skipped"]:
@@ -171,12 +206,48 @@ class Session(Report):
         ):
             raise ValueError(f"LEAN 与本地交易日不一致 {clock.time} / {day}")
         self.date = day
+        if self.dated_income:
+            self.dated_income.start(self)
+        protected = set(self.pending_channels)
+        if self.tape:
+            protected.update(s for s, lots in self.lots.items() if lots)
+        for s, reason in self.export.get("deferred", {}).get(day, {}).items():
+            if self.lots.get(s):
+                raise ValueError(f"{s} {day} 持仓涉及{reason}，暂停发布估值")
+            if "价格低于" in reason:
+                bars.pop(s, None)
         self.collect_actions(data)
+        settled = tuple(self.actions)
         self.consume_actions(day)
-        self.record_events(bars)
-        self.capture_positions(bars)
         self.levels = {}
         self.notes = []
+        self.record_events(bars)
+        self.capture_positions(bars, track=not self.cfg.get("dayProtection"))
+        checked = {}
+        if self.execution:
+            settle_entries(self)
+            settle_guards(self, bars)
+        if self.dated_income:
+            self.dated_income.settle(self, actions, bars)
+        if self.execution:
+            checked = self.execution.observe(self, bars, actions, settled)
+        if self.tape:
+            protected.update(row["symbol"] for row in self.fills)
+            self.today_signals = self.tape.at_close(
+                day, bars, protected, self.feed.links
+            )
+            if self.tape.scope == "market":
+                for code in self.tape.changed:
+                    self.history.pop(code, None)
+                # An issuer outside the current dynamic pool must remain priced
+                # if already held, but may not become a new strategy candidate.
+                visible = self.today_signals.keys() | self.positions.keys()
+                bars = {s: bars[s] for s in sorted(visible) if s in bars}
+                actions = [
+                    item
+                    for item in actions
+                    if item[0] in visible or item[0] in protected
+                ]
         current = date.fromisoformat(day)
         key = {"day": day, "week": current.isocalendar()[:2], "month": day[:7]}[
             self.cfg["frequency"]
@@ -192,10 +263,17 @@ class Session(Report):
                     )
                 if k == "unpriced" and s in self.positions:
                     raise ValueError(f"{s} 无可靠股息换算")
-                if k not in ("split", "dividend") and s in self.positions:
+                if (
+                    k not in ("split", "dividend", "late_dividend", "rename")
+                    and not (self.dated_income and k == "spin_off")
+                    and s in self.positions
+                ):
                     self.warnings.add(f"持仓跨越未建模公司行动 {k}")
             for s, b in bars.items():
                 self.history[s].append(b.close)
+            # Cancel stale day orders, while keeping protective stop orders
+            # alive across non-rebalance sessions. `submit` cancels a guard
+            # only when that symbol receives a new strategy order.
             self.expire()
             ctx = Context(self, bars, self.params, due, actions, self.fills)
             if self.minutes:
@@ -233,6 +311,7 @@ class Session(Report):
                 candidates=candidates,
                 notes=self.notes,
                 rebalance=due,
+                **checked,
             )
         )
         if time.monotonic() - self.last_send > 0.25:
@@ -245,11 +324,25 @@ class Session(Report):
                 logs=self.logs[-3:],
             )
 
-    def expire(self):
+    def expire(self, symbols=()):
+        cancel_guards = set(symbols)
         for ticket in list(self.a.transactions.get_open_order_tickets()):
-            ticket.cancel("DAY 未成交")
+            order = self.a.transactions.get_order_by_id(ticket.order_id)
+            tag = (order.tag or "") if order is not None else ""
+            if tag.startswith("lab-guard:"):
+                symbol = order.symbol.value if order is not None else ""
+                if symbol not in cancel_guards:
+                    continue
+            if tag.startswith("lab-auction:"):
+                ticket.cancel(tag)
+            else:
+                ticket.cancel("DAY 未成交")
 
     def finish(self):
+        if self.execution:
+            self.execution.finish(self)
+        if self.tape:
+            self.tape.finish()
         if len(self.days) != len(self.feed.calendar):
             raise ValueError(
                 f"LEAN 日线覆盖不完整 {len(self.days)}/{len(self.feed.calendar)}"

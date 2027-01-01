@@ -3,7 +3,7 @@ export const widthOf = (k: Period) => (k in minutes ? Number(k.slice(1)) : 0)
 export const periods = { ...minutes, day: '日', week: '周', month: '月' }
 export const modes = { raw: '未复权', split: '拆股复权', all: '全复权' }
 export const windows = [5, 20, 60]
-export const palette = ['#f7cc59', '#63c4ff', '#cf93ff']
+export const palette = ['#f1c65b', '#83d5b5', '#c7f36a']
 export type Period = keyof typeof periods
 export type Mode = keyof typeof modes
 export interface Bar {
@@ -90,3 +90,20 @@ const decimal = new Intl.NumberFormat('en-US', {
   useGrouping: false,
 })
 export const exact = (v: number) => decimal.format(v)
+
+// The last successful frame may still be mounted while a request is pending or failed.
+// Minute data are always raw; a stored daily adjustment is irrelevant in that mode.
+export function matchesSelection(
+  frame: Pick<Settings, 'symbol' | 'period' | 'mode'> & { cut: string; extended?: boolean },
+  prefs: Settings,
+  cut: string,
+) {
+  const minute = !!widthOf(prefs.period)
+  return (
+    frame.symbol === prefs.symbol &&
+    frame.period === prefs.period &&
+    frame.cut === cut &&
+    frame.mode === (minute ? 'raw' : prefs.mode) &&
+    (!minute || !!frame.extended === prefs.extended)
+  )
+}

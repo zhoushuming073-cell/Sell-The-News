@@ -1,0 +1,9 @@
+{
+ "name": "日线多周期 v2",
+ "seeds":[731,991],
+ "periods":[1,3,5,10],
+ "new_symbols":["JPM","XOM","UNH","COST","WMT","NFLX","ORCL","CAT","DIS","NKE","HD","BA"],
+ "endpoints":"5d fixed ±1 ATR, next open. Separate true probability vs macro-F1 tilt. Same dates with old reference. Exclude ambiguous first touches only from relevant execution labels.",
+ "protocol":"Three historical folds reused for development. 10-day purge, 126-day calibration. New symbols held out from all learning. Live only after timestamped forward record.",
+ "score":"Buy and sell graded independently. Low <25, high >=60. No performance claim without forward evidence."
+}

@@ -1,3 +1,4 @@
+import { Loading } from '../Loading'
 import { useEffect, useRef, useState } from 'react'
 import type { ResearchProps } from './researchTypes'
 
@@ -147,7 +148,7 @@ function ValuationPanel({ symbol, at, request }: ResearchProps) {
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const seq = useRef(0)
-  async function load(action: 'read' | 'calculate' | 'save' | 'manual' | 'sync') {
+  async function load(action: 'read' | 'calculate' | 'save' | 'manual' | 'sync', refresh = false) {
     const id = ++seq.current
     setBusy(true)
     setError('')
@@ -165,7 +166,10 @@ function ValuationPanel({ symbol, at, request }: ResearchProps) {
       const next = await request<Result>({ op: 'valuation', action, ...params })
       if (id !== seq.current) return
       setResult(next)
-      if (action === 'manual' || action === 'sync') {
+      if (refresh && state !== 'saved') {
+        setState('dirty')
+        setNote('已保留未保存的假设，请按最新报表重新试算。')
+      } else if (action === 'manual' || action === 'sync') {
         if (action === 'manual') setConsensus({})
         setNote('已记录目标价。面板展示发布时间最新的一条。')
         if (state === 'preview') setState('dirty')
@@ -181,12 +185,16 @@ function ValuationPanel({ symbol, at, request }: ResearchProps) {
     }
   }
   useEffect(() => {
-    const timer = window.setTimeout(() => void load('read'), 150)
+    // An SEC refresh updates the result without replacing edited assumptions.
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) void load('read', true)
+    })
     return () => {
-      window.clearTimeout(timer)
+      cancelled = true
       seq.current++
     }
-  }, [])
+  }, [request])
   const { annual, target, savedAt, quote } = result || {}
   const model = state === 'dirty' ? null : result?.model
   const base = model?.cases[1]
@@ -250,31 +258,38 @@ function ValuationPanel({ symbol, at, request }: ResearchProps) {
           {note}
         </div>
       )}
-      <div className="rw-cards">
-        <article>
-          {quote ? '本地参考价' : '手录参考价'}
-          <strong>{fmt(price)}</strong>
-        </article>
-        <article>
-          基准 DCF / 股<strong>{fmt(base?.value)}</strong>较参考价 {gap(base?.value, price)}
-        </article>
-        <article>
-          隐含现金流年增速<strong>{pct(model?.implied)}</strong>
-        </article>
-        <article>
-          分析师目标均价<strong>{fmt(target?.data.mean)}</strong>较参考价 {gap(target?.data.mean, price)}
-        </article>
-      </div>
-      <p>
-        {quote && quote.source + ' · ' + ny(quote.available) + ' ET　'}
-        {state === 'dirty'
-          ? '输入有变动，请重新试算。'
-          : state === 'preview'
-            ? '本次试算未保存。'
-            : savedAt
-              ? '假设保存于 ' + ny(savedAt) + ' ET'
-              : '尚无保存记录。增长率与折现率初值仅作试算。'}
-      </p>
+      {!result && busy ? (
+        <Loading label={symbol + ' · 正在读取估值和已保存假设…'} variant="cards" />
+      ) : (
+        <div className="rw-cards">
+          <article>
+            {quote ? '本地参考价' : '手录参考价'}
+            <strong>{fmt(price)}</strong>
+          </article>
+          <article>
+            基准 DCF / 股<strong>{fmt(base?.value)}</strong>较参考价 {gap(base?.value, price)}
+          </article>
+          <article>
+            隐含现金流年增速<strong>{pct(model?.implied)}</strong>
+          </article>
+          <article>
+            分析师目标均价<strong>{fmt(target?.data.mean)}</strong>较参考价{' '}
+            {gap(target?.data.mean, price)}
+          </article>
+        </div>
+      )}
+      {result && (
+        <p>
+          {quote && quote.source + ' · ' + ny(quote.available) + ' ET　'}
+          {state === 'dirty'
+            ? '输入有变动，请重新试算。'
+            : state === 'preview'
+              ? '本次试算未保存。'
+              : savedAt
+                ? '假设保存于 ' + ny(savedAt) + ' ET'
+                : '尚无保存记录。增长率与折现率初值仅作试算。'}
+        </p>
+      )}
       <section>
         <div className="rw-line">
           <h3>
@@ -310,7 +325,7 @@ function ValuationPanel({ symbol, at, request }: ResearchProps) {
             <p>重填会清空缺失项、净债务、税率与净借款。请按拆股和最新稀释情况校正股数。</p>
           </>
         ) : (
-          <p>暂无可用 10-K，可手录全年数据，或先在企业研究中同步 SEC。</p>
+          result && <p>暂无可用 10-K，可手录全年数据，或先在本页同步 SEC 报表。</p>
         )}
         {inputs.bridge && inputs.accession && (
           <small>现金流录入起点 · 10-K {inputs.accession}，最终数值以输入框为准</small>
@@ -437,7 +452,7 @@ function ValuationPanel({ symbol, at, request }: ResearchProps) {
           <>
             <div className="rw-line">
               <label>
-                Finnhub 密钥 · 本次使用
+                Finnhub 密钥 · 留空使用本地配置
                 <input
                   type="password"
                   autoComplete="off"
@@ -446,7 +461,7 @@ function ValuationPanel({ symbol, at, request }: ResearchProps) {
                   onChange={(e) => setKey(e.target.value)}
                 />
               </label>
-              <button disabled={busy || !key} onClick={() => load('sync')}>
+              <button disabled={busy} onClick={() => load('sync')}>
                 同步并保存目标价
               </button>
             </div>

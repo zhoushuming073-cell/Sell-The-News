@@ -33,6 +33,19 @@ def convert(feed, send):
     # Compress completed chunks instead of retaining every OHLCV object for a decade.
     buffers, chunks, last = defaultdict(bytearray), defaultdict(list), {}
     events, bad = defaultdict(list), {}
+    # A later unpriced event must not remove past bars (or pre-emptively
+    # remove an issuer from a strategy). Only a holding crossing an unvalued
+    # event makes a protected raw-price run invalid.
+    protected = feed.cfg.get("dayProtection", False)
+    deferred = defaultdict(dict)
+    stale_splits = 0
+
+    def unreliable(s, day, reason):
+        if protected:
+            deferred[day][s] = reason
+        else:
+            bad[s] = day + " " + reason
+
     total = len(feed.calendar)
     missing = set()
     for i, (day, bars, actions, _) in enumerate(feed):
@@ -49,14 +62,20 @@ def convert(feed, send):
             if k == "split":
                 merged[s][1] *= v
             if k == "unpriced":
-                bad[s] = day + " 股息无法换算"
+                unreliable(s, day, "股息无法换算")
         for s, (div, split) in merged.items():
             if s in last:
                 d, price = last[s]
-                if price <= div or d != feed.calendar[i - 1].replace("-", ""):
-                    bad[s] = day + " 缺少有效公司行动前收盘"
-                else:
-                    events[s].append((d, price, div, split))
+                previous = feed.calendar[i - 1].replace("-", "")
+                if price <= div or div and d != previous:
+                    unreliable(s, day, "缺少有效公司行动前收盘")
+                    div = 0
+                if split != 1 and d != previous:
+                    # A pure split ratio is independent of the last price.
+                    # Stamp the actual effective date, never the last trade.
+                    stale_splits += 1
+                if div or split != 1:
+                    events[s].append((previous, price, div, split))
         key = day.replace("-", "")
         date = key + " 00:00,"
         for s, b in bars.items():
@@ -65,7 +84,7 @@ def convert(feed, send):
                 continue
             close = round(b.close * 10000)
             if min(close, round(b.low * 10000)) <= 0:
-                bad[s] = day + " 价格低于 LEAN 精度"
+                unreliable(s, day, "价格低于 LEAN 精度")
                 continue
             buf = buffers[s]
             buf.extend(
@@ -126,5 +145,13 @@ def convert(feed, send):
     import json
 
     Path("audit.json").write_text(
-        json.dumps(dict(skipped=bad, symbols=count, zeroOrUnsupported=len(missing)))
+        json.dumps(
+            dict(
+                skipped=bad,
+                symbols=count,
+                zeroOrUnsupported=len(missing),
+                deferred=deferred,
+                staleSplits=stale_splits,
+            )
+        )
     )

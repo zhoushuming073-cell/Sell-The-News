@@ -4,13 +4,16 @@ from identity import version
 from collections import defaultdict
 from itertools import groupby
 from pathlib import Path
+import hashlib
+import json
 import _duckdb as sql
 from settings import Bar
 
 
 class Feed:
-    def __init__(self, files, cfg):
+    def __init__(self, files, cfg, asof=False):
         self.cfg = cfg
+        self.asof = asof
         self.files = files
         self.paths = [p for group in files.values() for p in group]
         self.fingerprint = version(self.paths)
@@ -55,7 +58,24 @@ class Feed:
         ).days > 5:
             raise ValueError("交易日历未覆盖所选区间，请调整起止日期")
         self.audit = dict(duplicates=0, invalid=0, missing=0)
+        pool_descriptor = {
+            "symbols": sorted(set(cfg["symbols"])),
+            "benchmark": cfg["benchmark"],
+            "market": cfg["market"],
+            "start": cfg["start"],
+            "end": cfg["end"],
+        }
+        self.audit.update(
+            stockPoolSize=len(pool_descriptor["symbols"]),
+            stockPoolDigest=hashlib.sha256(
+                json.dumps(pool_descriptor, ensure_ascii=False, sort_keys=True).encode()
+            ).hexdigest(),
+            benchmark=cfg["benchmark"],
+            calendarStart=self.calendar[0],
+            calendarEnd=self.calendar[-1],
+        )
         self.actions = defaultdict(list)
+        self.links = {}
         self.read_actions()
         if files.get("master"):
             pool = "" if cfg["market"] else "WHERE symbol IN (SELECT unnest(?))"
@@ -79,15 +99,39 @@ class Feed:
                 raise ValueError("原始或拆股口径需要公司行动表")
             self.warnings.add("缺少公司行动表，无法核验退市和更名")
             return
+        if self.asof:
+            from timed_actions import read_timed_actions
+
+            read_timed_actions(self)
+            return
         pool = "" if cfg["market"] else "AND symbol IN (SELECT unnest(?))"
         args = [] if cfg["market"] else [self.names]
         rows = self.db.execute(
-            f"""SELECT DISTINCT ON (action_id) coalesce(ex_date,effective_date,process_date)::VARCHAR AS d,
-            symbol,action_type,rate,new_rate,old_rate,payable_date FROM read_parquet(?)
+            f"""SELECT coalesce(ex_date,effective_date,process_date)::VARCHAR AS d,
+            symbol,action_type,rate,new_rate,old_rate,payable_date,action_id,ingested_at FROM read_parquet(?)
             WHERE coalesce(ex_date,effective_date,process_date) BETWEEN ? AND ? {pool}
-            ORDER BY action_id,ingested_at DESC""",
+            ORDER BY action_id NULLS LAST,ingested_at DESC NULLS LAST,
+            d,symbol,action_type,rate,new_rate,old_rate,payable_date""",
             [self.files["actions"], *self.bounds, *args],
         ).fetchall()
+        # A null action_id used to collapse every anonymous action into one
+        # DISTINCT ON group. Preserve all events while still selecting the
+        # newest revision for a stable identifier.
+        unique = []
+        seen = set()
+        for row in rows:
+            d, s, k, rate, new, old, payable, action_id, _ingested = row
+            key = (
+                ("id", action_id)
+                if action_id is not None
+                else ("event", d, s, k, rate, new, old, payable)
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append((d, s, k, rate, new, old, payable))
+        rows = unique
+        self.audit["actions"] = len(rows)
         split_mode = cfg["mode"] == "split"
         ratios = {}
         if split_mode:
@@ -185,6 +229,7 @@ class Feed:
         cfg = self.cfg
         excluded = set()
         previous = {}
+        benchmark_owners = {}
         index = {}
         seen = set()
         rows = iter(self.rows())
@@ -208,15 +253,27 @@ class Feed:
                 if s in bars:
                     self.audit["duplicates"] += 1
                     continue
-                bars[s] = Bar(o, h, l, c, v)
+                # DuckDB can return Decimal for a fixed-point parquet column.
+                # Match Bar's float contract before applying split/dividend factors.
+                bars[s] = Bar(float(o), float(h), float(l), float(c), v)
             if not bars:
                 raise ValueError(f"{day} 全部行情缺失")
+            if self.asof:
+                from quote_links import route
+
+                self.actions[day] = route(self, day, bars, self.actions[day])
+                for _, kind, *_ in self.actions[day]:
+                    if kind in ("unverified_rename", "rename_conflict"):
+                        self.audit["blockedActions"] += 1
             adjustments = defaultdict(lambda: [1.0, 0.0])
-            for s, k, r, *_ in self.actions[day]:
+            late = defaultdict(float)
+            for s, k, r, *more in self.actions[day]:
                 if k == "split":
                     adjustments[s][0] *= r
                 if k == "dividend":
                     adjustments[s][1] += r
+                if k == "late_dividend" and s in self.bench:
+                    late[s] += benchmark_owners.get((s, more[1]), 0) * r
             for s in self.bench:
                 if s in excluded:
                     index.pop(s, None)
@@ -236,8 +293,10 @@ class Feed:
                     continue
                 px = bars[s].close
                 split, div = adjustments[s]
+                if self.asof and s in previous:
+                    benchmark_owners[s, day] = index[s] / previous[s]
                 index[s] = (
-                    index[s] * (px * split + div) / previous[s]
+                    index[s] * (px * split + div) / previous[s] + late[s]
                     if s in previous
                     else cfg["capital"]
                 )

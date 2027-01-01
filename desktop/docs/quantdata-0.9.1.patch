@@ -1,0 +1,37 @@
+--- a/src/us_equities/client.py
++++ b/src/us_equities/client.py
+@@ -386,7 +386,9 @@
+             symbol_or_symbols=symbols,
+             timeframe=TimeFrame.Day,
+             start=datetime.combine(start, day_time.min, NEW_YORK),
+-            end=datetime.combine(end, day_time(23, 59, 59), NEW_YORK),
++            # Daily stock bars are stamped at midnight NY. Asking for 23:59
++            # during the completed evening session can request future SIP data.
++            end=datetime.combine(end, day_time(16, 0), NEW_YORK),
+             feed=feed,
+             adjustment=adjustment,
+         )
+--- a/src/us_equities/background/transfer.py
++++ b/src/us_equities/background/transfer.py
+@@ -34,7 +34,7 @@
+         local.session=ROUTES
+     params=dict(symbols=j['syms'],timeframe='5Min',feed='sip',adjustment='raw',asof='-',
+                 start=boundary(date.fromisoformat(j['lo']),4,0),
+-                end=boundary(date.fromisoformat(j['hi']),19,59),sort='asc',limit=10000)
++                end=dict(j).get('session_end') or boundary(date.fromisoformat(j['hi']),19,59),sort='asc',limit=10000)
+     if j['token']: params['page_token']=j['token']
+     start=time.monotonic()
+     try:
+@@ -421,6 +421,12 @@
+                         self.next_issue=next_dispatch(self.next_issue,now,sum(a.ad.rate for a in live))
+                         account.reserve(now)
+                         with db:put(db,requests=get(db,'requests')+1,phase_requests=get(db,'phase_requests')+1)
++                        if phase==3:
++                            # due = extended session close + 25 min. Preserve the same
++                            # end across retries, including shortened sessions.
++                            close=db.execute('select due from sessions where day=?',(j['hi'],)).fetchone()
++                            if close:
++                                j=dict(j,session_end=datetime.fromtimestamp(close[0]-26*60,timezone.utc).isoformat())
+                         self.net[pool.submit(fetch,j,account.headers,self.local)]=(j,account)
+                         continue
+                     if not self.net and not self.disk:

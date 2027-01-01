@@ -1,0 +1,204 @@
+.me-panel {
+  container-type: inline-size;
+  color: var(--app-text);
+  font-variant-numeric: tabular-nums;
+}
+.rs .me-head {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.rs .me-panel .me-head > b {
+  font-size: 14px;
+}
+.me-muted,
+.rs .me-panel small {
+  color: var(--muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.me-metrics,
+.me-evidence {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 12px 0;
+  border-block: 1px solid var(--edge);
+}
+.me-metrics article,
+.me-evidence article {
+  padding: 12px clamp(10px, 1.5cqw, 18px);
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  border-inline-start: 1px solid var(--edge);
+  min-width: 0;
+}
+.me-metrics article:first-child,
+.me-evidence article:first-child {
+  border-inline-start: none;
+  padding-left: 0;
+}
+.me-metrics strong {
+  color: var(--app-text);
+  font-weight: 600;
+  font-size: clamp(18px, 2cqw, 24px);
+}
+.me-evidence {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 6px;
+  border-top: 0;
+}
+.me-evidence article {
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 6px 10px;
+  font-size: 12px;
+  padding-top: 0;
+}
+.me-evidence strong {
+  font-size: 15px;
+  color: var(--app-text);
+}
+.me-evidence small {
+  grid-column: 1/-1;
+}
+.me-panel details + .me-head {
+  margin-top: 18px;
+}
+.rs .mx .me-table {
+  max-height: clamp(275px, 48vh, 630px);
+}
+.rs .mx .me-table :is(th, td) {
+  padding: 8px;
+}
+.rs .mx .me-table th:first-child,
+.rs .mx .me-table td:first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  background: var(--app-surface);
+}
+.rs .mx .me-table th:first-child {
+  z-index: 2;
+}
+.me-table [aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.rs .mx .me-table button[aria-expanded='true'] {
+  color: var(--app-accent);
+}
+.rs .mx .me-table td[colspan='8'] {
+  background: var(--app-surface-2);
+}
+.me-detail {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  max-width: calc(100cqw - 24px);
+  white-space: normal;
+  line-height: 1.7;
+  font-size: 12px;
+  position: sticky;
+  left: 8px;
+}
+.rs .me-panel textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 90px;
+  max-height: 34vh;
+  background: var(--app-surface);
+  padding: 9px;
+  resize: vertical;
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  word-break: break-all;
+}
+.me-import .rs-row {
+  margin: 8px 0;
+  flex-wrap: wrap;
+}
+.rs .mx .me-import input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--app-accent);
+  appearance: auto;
+}
+.me-import label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--app-text);
+}
+.rs .me-panel .me-import .rs-error {
+  color: #ff858e;
+}
+.me-scroll {
+  margin: 8px 0;
+  padding: 0 10px;
+  max-height: 230px;
+  overflow: auto;
+  background: var(--app-surface);
+  overflow-wrap: anywhere;
+}
+.me-scroll > div {
+  padding: 8px 0;
+  line-height: 1.7;
+}
+.me-scroll > div + div {
+  border-top: 1px solid var(--edge);
+}
+@container (max-width:800px) {
+  .me-evidence article {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .rs .mx .me-table :is(th, td) {
+    font-size: 12px;
+    padding: 7px;
+  }
+}
+@container (max-width:595px) {
+  .me-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .me-metrics article:nth-child(3) {
+    border-inline-start: none;
+    padding-left: 0;
+  }
+  .me-metrics article:nth-child(n + 3) {
+    border-top: 1px solid var(--edge);
+  }
+  .me-evidence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .me-evidence article {
+    grid-template-columns: auto 1fr;
+    border-inline-start: none;
+    padding-left: 0;
+  }
+  .me-head .rs-end {
+    margin-inline-start: 0;
+  }
+}
+.me-implied {
+  display: grid;
+  gap: 3px;
+  padding: 6px 0 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 12px;
+}
+.me-implied strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+.me-implied .rs-row {
+  flex-wrap: wrap;
+  gap: 3px 14px;
+}
+.rs .mx .me-panel .me-implied button {
+  font-size: 12px;
+  padding: 0 2px;
+  height: 21px;
+}

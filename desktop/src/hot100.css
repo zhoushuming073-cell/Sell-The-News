@@ -1,0 +1,145 @@
+.hot100-group {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--app-surface);
+}
+
+.hot100-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hot100-group-head small,
+.hot100-group-state {
+  color: var(--app-muted);
+  font-size: 11px;
+}
+
+.hot100-group-columns {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px 6px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--app-muted);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.hot100-group-head button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--app-accent);
+}
+
+.hot100-group-state {
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+
+.hot100-group-state.warning,
+.hot100-group .rs-error {
+  flex: none;
+  max-height: 28%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.hot100-group-state.warning {
+  color: #e7bd78;
+  border-bottom: 1px solid var(--line);
+}
+
+.hot100-group-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.hot100-group-row {
+  width: 100%;
+  min-height: 46px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.hot100-group-row:hover,
+.hot100-group-row.current {
+  background: var(--app-accent-soft);
+}
+
+.hot100-group-name {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+
+.hot100-group-name em {
+  grid-row: span 2;
+  color: var(--app-muted);
+  font-size: 11px;
+  font-style: normal;
+  text-align: center;
+}
+
+.hot100-group-name strong,
+.hot100-group-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hot100-group-name strong {
+  color: var(--app-text);
+  font-size: 13px;
+}
+
+.hot100-group-name small,
+.hot100-group-metrics small:not(.up, .down) {
+  color: var(--app-muted);
+  font-size: 11px;
+}
+
+.hot100-group-metrics {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hot100-group-metrics b {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hot100-group .rs-error {
+  font-size: 12px;
+  color: #edaf8c;
+  padding: 10px 14px;
+}
+.hot100-group .spin {
+  animation: hot100-spin 0.9s linear infinite;
+}
+
+@keyframes hot100-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

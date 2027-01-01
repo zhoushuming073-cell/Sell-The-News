@@ -28,3 +28,11 @@ docs/audit/
 *.pem
 *.p12
 *.key
+
+keys/
+*.pfx
+*.p8
+*.crt
+*.token
+*.db-*
+*.pyc

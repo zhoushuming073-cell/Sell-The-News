@@ -1,4 +1,6 @@
+import { Loading } from '../Loading'
 import { useEffect, useRef, useState } from 'react'
+import { probability, type MacroHead } from '../macroShared'
 import type { ResearchProps } from './researchTypes'
 
 type Quote = {
@@ -28,6 +30,7 @@ type Snapshot = {
   session: string
   quotes: Quote[]
   macro: Indicator[]
+  climate?: MacroHead
   factor: { score: number | null; confidence: number; detail: string }
   environment: Record<string, string>
   issues: string[]
@@ -68,7 +71,8 @@ export function Regime({ symbol, at, request }: ResearchProps) {
     }
   }
   useEffect(() => {
-    setData(undefined)
+    // Integrated keys this panel by symbol and ET cutoff. Same-key refreshes
+    // leave the dated snapshot and the user's manual quote form intact.
     void load()
     return () => {
       ++seq.current
@@ -90,15 +94,17 @@ export function Regime({ symbol, at, request }: ResearchProps) {
   return (
     <>
       <div className="rw-line">
-        <h2>市场情绪与宏观环境</h2>
+        <h2>盘前市场情绪</h2>
         <small>{data && ny(data.at) + ' 纽约 · ' + data.session}</small>
         <div className="rw-flex" />
         <button disabled={busy} onClick={() => void load()}>
           {busy ? '读取中…' : '刷新快照'}
         </button>
       </div>
+      {!data && !error && <Loading label={symbol + ' · 正在读取盘前行情与宏观指标…'} variant="page" />}
       {error && (
         <p className="rw-msg err" role="alert">
+          {data && '显示上次盘前快照 · '}
           {error}
         </p>
       )}
@@ -106,11 +112,11 @@ export function Regime({ symbol, at, request }: ResearchProps) {
         <>
           <div className="rw-cards">
             <article>
-              风险偏好 · 得分 {num(data.factor.score, '', true)}
+              盘前风险偏好
               <strong>{data.factor.detail.split(' · ')[0]}</strong>
             </article>
             <article>
-              有效指标权重<strong>{Math.round(data.factor.confidence * 100)}%</strong>
+              盘前指标覆盖<strong>{Math.round(data.factor.confidence * 100)}%</strong>
             </article>
             <article>
               {symbol === 'SPY' ? 'SPY 盘前' : symbol + ' 相对 SPY'}
@@ -156,8 +162,8 @@ export function Regime({ symbol, at, request }: ResearchProps) {
               </tbody>
             </table>
             <p>
-              只读已完成的 5 分钟线，前收取上一交易日最后一根常规时段柱。未复权，除权日可能跳变。超过 15
-              分钟的盘前报价仅供回看。
+              最新模式结合已完成的 5 分钟线、延迟 SIP
+              与手录报价。回放只用已记录快照。未复权，除权日可能跳变。超过 15 分钟的盘前报价仅供回看。
             </p>
             {!at && (
               <details>
@@ -173,7 +179,14 @@ export function Regime({ symbol, at, request }: ResearchProps) {
                   <div className="rw-line">
                     <label>
                       代码
-                      <select name="symbol">
+                      <select
+                        name="symbol"
+                        required
+                        defaultValue={data.quotes.some((q) => q.symbol === symbol) ? symbol : ''}
+                      >
+                        <option value="" disabled>
+                          选择报价代码
+                        </option>
                         {data.quotes.map((q) => (
                           <option key={q.symbol}>{q.symbol}</option>
                         ))}
@@ -211,19 +224,29 @@ export function Regime({ symbol, at, request }: ResearchProps) {
           </section>
           <section>
             <h3>
-              宏观环境 <small>ALFRED 历史版本 · 在「数据与模型」中同步</small>
+              经济环境 <small>本机已存快照 · 详细依据见「宏观环境」</small>
             </h3>
-            <div className="rw-line" style={{ marginBottom: 14 }}>
-              {Object.keys(data.environment).length ? (
-                Object.entries(data.environment).map(([k, v]) => (
-                  <span key={k}>
-                    <small>{k} </small>
-                    <b>{v}</b>
-                  </span>
-                ))
+            {data.climate &&
+              (data.climate.stale ? (
+                <p>当前快照过期或关键版本待核实，暂缓判断。</p>
               ) : (
-                <small>缺少有效的通胀、失业率或利率对比数据，暂不判断宏观方向。</small>
-              )}
+                <>
+                  <p>
+                    <b>{data.climate.label}</b>　{data.climate.period?.slice(0, 7)}　收缩状态概率{' '}
+                    {probability(data.climate.probability)}　{data.climate.narrative}
+                  </p>
+                  {data.climate.warnings.length > 0 && <p>{data.climate.warnings.join(' ')}</p>}
+                </>
+              ))}
+            <div className="rw-line" style={{ marginBottom: 14 }}>
+              {Object.keys(data.environment).length
+                ? Object.entries(data.environment).map(([k, v]) => (
+                    <span key={k}>
+                      <small>{k} </small>
+                      <b>{v}</b>
+                    </span>
+                  ))
+                : !data.climate && <small>该时点没有存档的宏观判断，仅列出已有观测。</small>}
             </div>
             <table>
               <thead>
@@ -255,13 +278,16 @@ export function Regime({ symbol, at, request }: ResearchProps) {
             </p>
             <details>
               <summary>
-                得分依据 <span>{data.factor.detail}</span>
+                盘前情绪口径{' '}
+                <span>
+                  {num(data.factor.score, '', true)} · {data.factor.detail}
+                </span>
               </summary>
               <p>
                 SPY、QQQ、IWM 各占 20%，盘前涨跌幅除以 2%。VIX 占 25%，用 20 减去收盘值后除以
                 10。十年期美债占 15%，收益率变化取负后除以 15 个基点。单项限制在
                 ±1，按有效权重归一。得分达到 +0.25 为偏好风险，低至 −0.25
-                为规避风险。权重覆盖率不代表预测准确率。其余指标仅提供背景。
+                为规避风险。仅用于盘前情绪展示，不参与经济周期判断。
               </p>
             </details>
           </section>

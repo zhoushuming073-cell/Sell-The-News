@@ -1,3 +1,5 @@
+import { Loading } from '../Loading'
+import { Link } from '../researchShared'
 import { useEffect, useState, useRef } from 'react'
 import type { ResearchProps } from './researchTypes'
 
@@ -82,7 +84,14 @@ function Comparison({ data }: { data: Panel }) {
         </thead>
         <tbody>
           {data.rows.map((r, i) => (
-            <tr key={r.symbol} style={i === 0 ? { color: '#86c3ff', background: '#172e4c' } : undefined}>
+            <tr
+              key={r.symbol}
+              style={
+                i === 0
+                  ? { color: 'var(--app-accent)', background: 'var(--app-accent-soft)' }
+                  : undefined
+              }
+            >
               <td>
                 <b>{r.symbol}</b>
                 {r.issue && <small>　{r.issue}</small>}
@@ -127,7 +136,7 @@ function Comparison({ data }: { data: Panel }) {
               <>
                 　{r.period} · {r.ref} · 可用 {time(r.available)}
                 <br />
-                {r.source}
+                {r.source} {r.source && <Link url={r.source} />}
               </>
             )}
             {r.prior && (
@@ -135,7 +144,7 @@ function Comparison({ data }: { data: Panel }) {
                 <br />
                 同比基期　{r.prior.period} · {r.prior.ref} · 可用 {time(r.prior.available)}
                 <br />
-                {r.prior.source}
+                {r.prior.source} <Link url={r.prior.source} />
               </>
             )}
           </p>
@@ -154,7 +163,7 @@ function Transmission({ data }: { data: Panel }) {
       <p>
         箭头指向受影响的公司。沿供货方向观察上游供给，逆供货方向观察下游需求。每跳保留一半新闻分值，每家公司只计一条最短路径。传导为同向情景假设，实际影响可能相反。
       </p>
-      {!data.paths.length && <p>请在产业链网络中录入并核实关系，再为相邻公司添加新闻。</p>}
+      {!data.paths.length && <p>请展开上方的「供货核验」确认关系，传导计算还需要关联公司的新闻。</p>}
       {data.paths.map((r) => (
         <details key={r.path[0]}>
           <summary>
@@ -173,7 +182,7 @@ function Transmission({ data }: { data: Panel }) {
               <br />
               公开 {time(e.published)} · 可用 {time(e.available)} ET
               <br />
-              {e.source}
+              {e.source} <Link url={e.source} />
             </p>
           ))}
           {r.evidence.map((e) => (
@@ -185,7 +194,7 @@ function Transmission({ data }: { data: Panel }) {
               <br />
               {e.data.evidence}
               <br />
-              {e.source}
+              {e.source} <Link url={e.source} />
             </p>
           ))}
         </details>
@@ -201,10 +210,13 @@ function IndustryPanel({ symbol, at, request }: ResearchProps) {
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const requester = useRef(request)
-  useEffect(() => {
-    requester.current = request
-  }, [request])
   const [query, setQuery] = useState<Record<string, unknown>>({ action: 'read' })
+  useEffect(() => {
+    if (requester.current === request) return
+    requester.current = request
+    // A relationship/SEC update must never replay a write or discard a pool in progress.
+    setQuery({ action: 'read', refresh: true })
+  }, [request])
   useEffect(() => {
     let active = true
     setBusy(true)
@@ -214,11 +226,14 @@ function IndustryPanel({ symbol, at, request }: ResearchProps) {
       await Promise.resolve()
       if (!active) return
       try {
-        const result = await requester.current<Panel>({ op: 'industry', ...query })
+        const { refresh, ...params } = query
+        const result = await requester.current<Panel>({ op: 'industry', ...params })
         if (active) {
           setData(result)
-          setPeers(result.peers.join(', '))
-          setForm(result.form)
+          if (!refresh || !data) {
+            setPeers(result.peers.join(', '))
+            setForm(result.form)
+          }
         }
       } catch (e) {
         if (active) setError(String(e))
@@ -231,6 +246,7 @@ function IndustryPanel({ symbol, at, request }: ResearchProps) {
       active = false
     }
   }, [query])
+  const modified = data && (peers.trim() !== data.peers.join(', ') || form !== data.form)
   return (
     <>
       <h2>行业比较与传导</h2>
@@ -280,16 +296,25 @@ function IndustryPanel({ symbol, at, request }: ResearchProps) {
             ? '下方为临时预览。'
             : data?.saved
               ? `当前版本保存于 ${time(data.saved)} ET。`
-              : '尚未保存比较池。'}
+              : data
+                ? '尚未保存比较池。'
+                : ''}
         </small>
-        {busy && <p>读取快照中…</p>}
+        {modified && !busy && (
+          <p role="status" className="rw-msg">
+            同行名单或申报口径已更改，请预览或保存后查看结果。
+          </p>
+        )}
+        {busy && data && <p role="status">读取快照中…</p>}
         {error && (
           <p role="alert" className="rw-msg err">
+            {data && !modified && '显示上次读取的快照 · '}
             {error}
           </p>
         )}
       </section>
-      {data && !busy && !error && (
+      {!data && busy && <Loading label={symbol + ' · 正在读取同行和产业链快照…'} variant="page" />}
+      {data && !modified && (
         <>
           <div className="rw-cards">
             <article>

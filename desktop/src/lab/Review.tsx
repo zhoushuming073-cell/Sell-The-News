@@ -1,9 +1,12 @@
 import { useEffect, useState, useMemo } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import { Loading } from '../Loading'
 import { Chart } from '../Chart'
 import { minuteBars, type Frame, type useMarket } from '../useMarket'
 import type { Bar, Mode } from '../model'
-import { num, pct, type Trade, type Result, type RecordRow, type Day } from './types'
+import type { Config, RunManifest } from './types'
+import { signalForTrade, type SignalReview } from './signalLink'
+import { num, pct, type Trade, type Result, type RecordRow, type Day, type TickerChange } from './types'
 export type Market = ReturnType<typeof useMarket>
 const labels: Record<string, string> = {
   date: '交易日',
@@ -14,6 +17,10 @@ const labels: Record<string, string> = {
   entry: '买价',
   exit: '卖价',
   symbol: '代码',
+  quoteSymbol: '行情代码',
+  exitSymbol: '卖出代码',
+  entryFee: '买入费用',
+  entryOrder: '买入单号',
   qty: '数量',
   entryQty: '买入股数',
   weight: '仓位',
@@ -47,6 +54,14 @@ const labels: Record<string, string> = {
   since: '建仓日',
   stale: '沿用估值',
   reference: '参考价',
+  score: '入场分',
+  model: '模型',
+  nextMiddle: '次开中线',
+  openingLimit: '开盘限价',
+  mid: '中线',
+  take: '止盈线',
+  stop: '止损线',
+  age: '持有日',
 }
 function display(k: string, v: unknown) {
   if (v == null) return '—'
@@ -55,10 +70,15 @@ function display(k: string, v: unknown) {
   if (typeof v === 'number')
     return ['ret', 'weight', 'mfe', 'mae'].includes(k)
       ? pct(v)
-      : ['id', 'days'].includes(k)
+      : ['id', 'entryOrder', 'days', 'age'].includes(k)
         ? String(v)
-        : num(v, 4)
+        : k === 'score'
+          ? num(v, 1)
+          : num(v, 4)
   return String(v)
+}
+function symbolLabel(symbol: unknown, quote: unknown) {
+  return quote && quote !== symbol ? symbol + ' → ' + quote : String(symbol || '—')
 }
 export function Rows({ rows, keys }: { rows: RecordRow[]; keys: string }) {
   const [n, more] = useState(200)
@@ -79,7 +99,9 @@ export function Rows({ rows, keys }: { rows: RecordRow[]; keys: string }) {
           {rows.slice(0, n).map((x, i) => (
             <tr key={i}>
               {cols.map((k) => (
-                <td key={k}>{display(k, x[k])}</td>
+                <td key={k}>
+                  {k === 'symbol' ? symbolLabel(x.symbol, x.quoteSymbol) : display(k, x[k])}
+                </td>
               ))}
             </tr>
           ))}
@@ -126,13 +148,14 @@ export function Ledger({ res, tab }: { res: Result; tab: string }) {
         </div>
       </>
     )
+  if (!d) return <div className="help">本次回测没有可回放的交易日。</div>
   return (
     <>
       <div className="tools">
         <button disabled={!i} onClick={() => set(i - 1)}>
           上一日
         </button>
-        <select value={i} onChange={(e) => set(+e.target.value)}>
+        <select aria-label="持仓日期" value={i} onChange={(e) => set(+e.target.value)}>
           {res.days.map((x, k) => (
             <option key={k} value={k}>
               {x.date}
@@ -144,6 +167,8 @@ export function Ledger({ res, tab }: { res: Result; tab: string }) {
         </button>
         <input
           type="range"
+          aria-label="逐日回放进度"
+          aria-valuetext={d.date}
           style={{ flex: 1 }}
           min="0"
           max={res.days.length - 1}
@@ -161,22 +186,24 @@ export function Ledger({ res, tab }: { res: Result; tab: string }) {
       </div>
       <div className="scroll">
         <div className="tools">
-          资产 {num(d.equity)}　可用现金 {num(d.cash)}　应收股息 {num(d.receivable ?? 0)}　持仓{' '}
+          资产 {num(d.equity)}　可用现金 {num(d.cash)}　应收股息 {num(d.receivable ?? 0)}　
+          {d.openInvested != null ? '开盘仓位 ' + pct(d.openInvested) + '　收盘仓位' : '持仓'}{' '}
           {pct(d.invested)}　当日 {pct(d.daily)}　{d.rebalance ? '调仓日' : '非调仓日'}
+          {!!d.staleValue && <span className="neg">缺价持仓估值 {num(d.staleValue)} USD</span>}
         </div>
-        <Rows rows={d.holdings} keys={holdingKeys} />
-        {tab === '逐日回放' && (
-          <>
-            <h4>候选与因子</h4>
-            <Rows rows={d.candidates} keys="symbol factors" />
-            <h4>策略决策</h4>
-            <Rows rows={d.decisions} keys="symbol kind weight qty price reason factors" />
-            <h4>当日订单事件</h4>
-            <Rows rows={res.orders.filter((x) => x.date === d.date)} keys={orderKeys} />
-            <h4>运行日志</h4>
-            <Rows rows={res.logs.filter((x) => x.date === d.date)} keys="date message" />
-          </>
-        )}
+        <h4>当日持仓</h4>
+        <Rows rows={d.holdings ?? []} keys={holdingKeys} />
+        <details className="day-records" open>
+          <summary>候选、决策与执行记录</summary>
+          <h4>候选与因子</h4>
+          <Rows rows={d.candidates ?? []} keys="symbol factors" />
+          <h4>策略决策</h4>
+          <Rows rows={d.decisions ?? []} keys="symbol kind weight qty price reason factors" />
+          <h4>当日订单事件</h4>
+          <Rows rows={res.orders.filter((x) => x.date === d.date)} keys={orderKeys} />
+          <h4>运行日志</h4>
+          <Rows rows={res.logs.filter((x) => x.date === d.date)} keys="date message" />
+        </details>
       </div>
     </>
   )
@@ -187,17 +214,28 @@ function Linked({
   mode,
   market: m,
   days,
+  renames,
+  seeSignal,
   back,
 }: {
   trade: Trade
   mode: Mode
   market: Market
   days: Day[]
+  renames?: TickerChange[]
+  seeSignal?: () => void
   back: () => void
 }) {
   const [zoom, zoomTo] = useState('')
   const [frame, set] = useState<Frame>(),
     [error, fail] = useState('')
+  const change = useMemo(() => {
+    if (!t.exitSymbol || t.exitSymbol === t.symbol) return undefined
+    const events = renames?.filter(
+      (e) => e.symbol === t.symbol && t.entryDate < e.date && e.date <= t.exitDate,
+    )
+    return events?.length === 1 && events[0].quoteSymbol === t.exitSymbol ? events[0] : undefined
+  }, [t, renames])
   const overlay = useMemo(
     () => ({
       entry: t.entryDate,
@@ -214,50 +252,65 @@ function Linked({
     let ok = true
     async function read() {
       if (!m.catalog) throw Error('请先连接行情')
+      if (t.exitSymbol && t.exitSymbol !== t.symbol && !change)
+        throw Error('缺少唯一的持仓更名依据，无法确认交易期间行情。')
       if (zoom) {
-        const all = await minuteBars(m.catalog, t.symbol, 'm5', zoom + 'T23:59')
+        const symbol = change && zoom >= change.date ? change.quoteSymbol : t.symbol
+        const all = await minuteBars(m.catalog, symbol, 'm5', zoom + 'T23:59')
         if (!ok) return
         const bars = all.filter((b) => b.time.startsWith(zoom))
         if (!bars.length) throw Error('该交易日无常规时段分钟线')
         set({
           bars,
-          symbol: t.symbol,
+          symbol,
           period: 'm5',
           mode: 'raw',
           cut: zoom + 'T23:59',
           more: false,
           catalog: m.catalog,
-          quotes: [],
           started: 0,
           readAt: '',
         })
         return
       }
-      let bars: Bar[] = []
-      do {
-        const chunk = await invoke<Bar[]>('bars', {
-          symbol: t.symbol,
-          mode,
-          period: 'day',
-          until: t.exitDate,
-          before: bars[0]?.time || null,
-          limit: 512,
-        })
-        if (!ok) return
-        bars = [...chunk, ...bars]
-        if (chunk.length < 512) break
-      } while (bars[0].time >= t.entryDate)
+      // Read each quoted symbol only on its side of a verified effective date.
+      // A code may refer to a different issuer before or after this interval.
+      async function daily(symbol: string, start: string, before?: string) {
+        let bars: Bar[] = []
+        do {
+          const chunk = await invoke<Bar[]>('bars', {
+            symbol,
+            mode,
+            period: 'day',
+            until: t.exitDate,
+            before: bars[0]?.time || before || null,
+            limit: 512,
+          })
+          if (!ok) return []
+          bars = [...chunk, ...bars]
+          if (chunk.length < 512) break
+        } while (bars[0].time > start)
+        return bars
+      }
+      const oldBars = await daily(t.symbol, t.entryDate, change?.date)
+      if (!ok) return
+      const bars = change
+        ? [
+            ...oldBars.filter((b) => b.time < change.date),
+            ...(await daily(change.quoteSymbol, change.date)).filter((b) => b.time >= change.date),
+          ]
+        : oldBars
+      if (!ok) return
       if (!bars.some((b) => b.time === t.entryDate) || bars.at(-1)?.time !== t.exitDate)
         throw Error('当前行情源缺少成交日，无法准确标记')
       set({
         bars,
-        symbol: t.symbol,
+        symbol: change?.quoteSymbol || t.symbol,
         period: 'day',
         mode,
         cut: t.exitDate,
         more: false,
         catalog: m.catalog,
-        quotes: [],
         started: 0,
         readAt: '',
       })
@@ -270,7 +323,7 @@ function Linked({
     return () => {
       ok = false
     }
-  }, [t, mode, m.catalog, zoom])
+  }, [t, mode, m.catalog, zoom, change])
   const ma = m.prefs.ma
   return (
     <>
@@ -278,7 +331,16 @@ function Linked({
         <button className="active" onClick={back}>
           ‹ 返回交易
         </button>
-        <strong>{t.symbol}</strong>
+        <strong>{symbolLabel(t.symbol, t.exitSymbol)}</strong>
+        {seeSignal && (
+          <button
+            className="active"
+            title={'查看 ' + t.symbol + ' 在 ' + t.signal + ' 的通道与买点，标为已见结果'}
+            onClick={seeSignal}
+          >
+            复核信号图
+          </button>
+        )}
         {t.entryDate} → {t.exitDate}　{pct(t.ret)}
         {m.catalog?.minute && (
           <>
@@ -296,6 +358,7 @@ function Linked({
           </>
         )}
         <small>
+          {change && change.date + ' 更名 · '}
           {zoom ? '常规时段 · 日线成交无分钟定位' : '当前行情源 · 持有区间着色 · 保护线按日显示'}
         </small>
       </div>
@@ -310,8 +373,10 @@ function Linked({
             range={() => {}}
             more={() => {}}
           />
+        ) : error ? (
+          <p role="alert">{error}</p>
         ) : (
-          <p>{error || '读取行情…'}</p>
+          <Loading label="正在读取成交区间行情…" variant="chart" />
         )}
         <div className="scroll details">
           {Object.entries(t).map(([k, v]) => (
@@ -325,7 +390,21 @@ function Linked({
     </>
   )
 }
-export function Trades({ res, market, mode }: { res: Result; market: Market; mode: Mode }) {
+export function Trades({
+  res,
+  market,
+  mode,
+  config,
+  snapshot,
+  onSignal,
+}: {
+  res: Result
+  market: Market
+  mode: Mode
+  config: Config
+  snapshot?: RunManifest['channels']
+  onSignal?: SignalReview
+}) {
   const [q, edit] = useState(''),
     [side, filter] = useState('全部'),
     [min, set] = useState(0),
@@ -333,26 +412,45 @@ export function Trades({ res, market, mode }: { res: Result; market: Market; mod
     [desc, dir] = useState(true),
     [trade, pick] = useState<Trade>(),
     [n, more] = useState(200)
-  const rows = res.trades
-    .filter(
-      (t) =>
-        t.symbol.includes(q) &&
-        t.days >= min &&
-        (side === '全部' || (side === '盈利' ? t.net > 0 : side === '亏损' ? t.net < 0 : t.ambiguous)),
-    )
-    .sort(
-      (a, b) =>
-        (desc ? -1 : 1) *
-        (typeof a[sort] === 'number'
-          ? Number(a[sort]) - Number(b[sort])
-          : String(a[sort]).localeCompare(String(b[sort]))),
-    )
-  if (trade)
+  const rows = useMemo(
+    () =>
+      res.trades
+        .filter(
+          (t) =>
+            (t.symbol.includes(q) || !!t.exitSymbol?.includes(q)) &&
+            t.days >= min &&
+            (side === '全部' ||
+              (side === '盈利' ? t.net > 0 : side === '亏损' ? t.net < 0 : t.ambiguous)),
+        )
+        .sort(
+          (a, b) =>
+            (desc ? -1 : 1) *
+            (typeof a[sort] === 'number'
+              ? Number(a[sort]) - Number(b[sort])
+              : String(a[sort]).localeCompare(String(b[sort]))),
+        ),
+    [res.trades, q, side, min, sort, desc],
+  )
+  if (trade) {
+    const signal = onSignal && signalForTrade(trade, res, config, snapshot)
     return (
-      <Linked trade={trade} days={res.days} back={() => pick(undefined)} market={market} mode={mode} />
+      <Linked
+        trade={trade}
+        days={res.days}
+        renames={res.audit?.renames}
+        seeSignal={
+          signal && onSignal
+            ? () => onSignal(signal.symbol, signal.day, signal.pool, signal.revision)
+            : undefined
+        }
+        back={() => pick(undefined)}
+        market={market}
+        mode={mode}
+      />
     )
+  }
   const keys =
-    'symbol entryDate exitDate net ret days entry exit qty weight fee slip gross mfe mae signal buyReason sellReason ambiguous'.split(
+    'symbol entryDate exitDate net ret days entry exit qty weight fee slip gross income mfe mae signal buyReason sellReason ambiguous'.split(
       ' ',
     )
   return (
@@ -397,7 +495,7 @@ export function Trades({ res, market, mode }: { res: Result; market: Market; mod
               <tr key={i} onClick={() => pick(t)} style={{ cursor: 'pointer' }}>
                 {keys.map((k) => (
                   <td key={k} className={k === 'net' || k === 'ret' ? (t.net < 0 ? 'neg' : 'pos') : ''}>
-                    {display(k, t[k])}
+                    {k === 'symbol' ? symbolLabel(t.symbol, t.exitSymbol) : display(k, t[k])}
                   </td>
                 ))}
               </tr>

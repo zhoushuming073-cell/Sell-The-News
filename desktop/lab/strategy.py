@@ -168,6 +168,13 @@ class Context:
         )
         self.date = engine.date
         self.bars = MappingProxyType(bars)
+        # Only the current session is materialised. No store, cursor, or future keys.
+        self.signals = MappingProxyType(
+            {
+                symbol: MappingProxyType(row)
+                for symbol, row in getattr(engine, "today_signals", {}).items()
+            }
+        )
         self.positions = MappingProxyType(
             {s: p["qty"] for s, p in engine.positions.items()}
         )
@@ -226,6 +233,36 @@ class Context:
 
     def close(self, symbol, reason="策略清仓", **factors):
         self.target(symbol, 0, reason, **factors)
+
+    def channel_entry(
+        self,
+        symbol,
+        weight,
+        version="1.9",
+        skip_mid=True,
+        take_mid=False,
+        reason="通道买入",
+        **factors,
+    ):
+        """Submit at T close. Use the selected model's original line throughout."""
+        if not self.config.get("signals") or not self.config.get("dayProtection"):
+            raise ValueError("通道委托需要启用信号字典和买入首日保护")
+        if version not in ("1.8", "1.9"):
+            raise ValueError("通道委托的轨道版本需为 1.8 或 1.9")
+        if type(skip_mid) is not bool or type(take_mid) is not bool:
+            raise ValueError("通道的开盘跳过和触中退出开关必须为布尔值")
+        self.requests.append(
+            dict(
+                symbol=symbol,
+                kind="channel",
+                weight=weight,
+                version=version,
+                skip_mid=skip_mid,
+                take_mid=take_mid,
+                reason=reason,
+                factors=factors,
+            )
+        )
 
     def cancel(self, symbol):
         self.requests.append(dict(symbol=symbol, kind="cancel"))

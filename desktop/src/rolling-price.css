@@ -1,0 +1,55 @@
+.rp-number.rp-number {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: pre;
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: inherit;
+  line-height: 1.15;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  vertical-align: baseline;
+  gap: 0;
+}
+.rp-number .rp-window,
+.rp-number .rp-fixed,
+.rp-number .rp-glyph {
+  display: block;
+  flex: none;
+  line-height: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  text-align: center;
+}
+.rp-number .rp-window {
+  overflow: hidden;
+  height: 1.15em;
+  min-width: 1ch;
+}
+.rp-number .rp-glyph {
+  position: relative;
+  line-height: 1.15;
+}
+.rp-glyph[data-before]::before {
+  content: attr(data-before);
+  position: absolute;
+  inset-inline: 0;
+  top: -100%;
+  line-height: inherit;
+  color: inherit;
+}
+.rp-glyph[data-roll='down']::before {
+  top: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-glyph[data-before]::before {
+    display: none;
+  }
+  .rp-number .rp-glyph {
+    transform: none !important;
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "checkedUTC": "2027-01-01T08:06:02+00:00",
+  "version": "2.5.0",
+  "arch": "arm64",
+  "signature": "local ad hoc, codesign --verify --deep --strict",
+  "installedMatchesBuild": true,
+  "matchingPythonFiles": 91,
+  "executableSha256": "751db577dabeb233e4b4351218b448bd81d8968fcff7c5047d4f1b6906ba01ef",
+  "suites": {
+    "research": 375,
+    "workbench": 205,
+    "news_intel": 25,
+    "lab": 20,
+    "reversal": 34,
+    "node": 13,
+    "rust": 11,
+    "local_sample": 1,
+    "packaged_spy": 1,
+    "packaged_model": 1,
+    "packaged_lab": 1
+  },
+  "total": 687,
+  "ui": {
+    "widths": [
+      840,
+      1024,
+      1280,
+      1440
+    ],
+    "researchScreens": 32,
+    "isolatedProductionScreenshots": 182,
+    "digitMotion": true,
+    "activeList": true,
+    "offline": true,
+    "realDataReplay": true,
+    "coldStartPartial": true
+  },
+  "lean": {
+    "runs": 24,
+    "walkForward": 18,
+    "spyLedgerDays": 1003,
+    "spyIntradayBars": 77910,
+    "modelDays": 69,
+    "modelTrades": 170
+  },
+  "macroAuditSha256": "8db0ee4e396df4786173fdc8a157cc93f51d825f373c9370948f76e9d62a3aa3"
+}

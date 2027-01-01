@@ -1,15 +1,13 @@
 # Backtest Lab 0.4.0 · 本机验收记录
 
-> 本文记录当时的本地验收过程。文中提到的本地输出文件和旧版专用文件未随本版源码发布。
-
 本文件保留 0.4.0 当时的验收结论。0.4.1 的原生 LEAN 对账和修正见[金融计算审计](financial-audit.md)。
 
 2026-12-26，Apple Silicon arm64，应用目录 ~/Applications。测试仅使用本机历史数据和人工构造的测试序列。历史结果不代表未来表现。
 
 ## 复核入口
 
-- 24 次运行的参数、指标、指纹、Run ID 与耗时（`local-results/runs.json`） 和 完整 SQLite 验收库（`local-results/lab.sqlite`）。验收库在独立目录创建，验收完成后把结果和源码快照追加到应用库。应用内模板在格式化后保存为 v2，验收库从空库生成所以为 v1，快照内容及摘要一致。按 Run ID 对应。
-- 安装版网格实验（`local-results/installed-grid.json`） 和 发行包自动化日志（`local-results/verification.log`）。应用里另有一条 v0.3 的双均线 UI 验收记录。共 27 条。18 条 Walk-forward 已归档，在「参数实验」下拉框选择 Walk-forward 仍可逐条打开。
+- [24 次运行的参数、指标、指纹、Run ID 与耗时](local-results/runs.json) 和 [完整 SQLite 验收库](local-results/lab.sqlite)。验收库在独立目录创建，验收完成后把结果和源码快照追加到应用库。应用内模板在格式化后保存为 v2，验收库从空库生成所以为 v1，快照内容及摘要一致。按 Run ID 对应。
+- [安装版网格实验](local-results/installed-grid.json) 和 [发行包自动化日志](local-results/verification.log)。应用里另有一条 v0.3 的双均线 UI 验收记录。共 27 条。18 条 Walk-forward 已归档，在「参数实验」下拉框选择 Walk-forward 仍可逐条打开。
 - [策略接口](strategy.md) 与 [成交语义、公式和 LEAN 评估](engine.md)。测试结果存放于本地，源码压缩包排除 SQLite、运行结果和个人行情。
 
 ## 阶段检查
